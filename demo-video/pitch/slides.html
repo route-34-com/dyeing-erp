@@ -1,0 +1,90 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Geist;src:url('../../frontend/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+*{margin:0;box-sizing:border-box}
+:root{--g:#0c3c3a;--gd:#072826;--sand:#ffeddf;--mut:rgb(228 236 233/.7)}
+body{width:1920px;height:1080px;font-family:Geist,'Segoe UI',sans-serif;color:#fff;background:radial-gradient(1400px 800px at 85% 110%,#0f4744 0%,var(--gd) 60%);overflow:hidden;position:relative}
+.logo{display:block;background:var(--sand);-webkit-mask:url('../../frontend/public/brand/emsworth-logo.svg') center/contain no-repeat;mask:url('../../frontend/public/brand/emsworth-logo.svg') center/contain no-repeat;aspect-ratio:948/198}
+.slide{display:none;position:absolute;inset:0;padding:110px 150px}
+.on{display:flex;flex-direction:column}
+.kick{font-size:22px;letter-spacing:.32em;text-transform:uppercase;color:var(--sand);opacity:.85}
+h1{font-size:84px;line-height:1.05;font-weight:600;letter-spacing:-2px}
+h2{font-size:64px;line-height:1.08;font-weight:600;letter-spacing:-1.5px}
+p.lead{font-size:34px;line-height:1.45;color:var(--mut);max-width:1300px}
+.up{opacity:0;transform:translateY(24px);animation:up .9s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes up{to{opacity:1;transform:none}}
+.d1{animation-delay:.25s}.d2{animation-delay:.55s}.d3{animation-delay:.85s}.d4{animation-delay:1.15s}.d5{animation-delay:1.45s}.d6{animation-delay:1.75s}.d7{animation-delay:2.05s}.d8{animation-delay:2.35s}
+.stages{display:grid;grid-template-columns:repeat(6,1fr);gap:22px;margin-top:70px}
+.st{background:rgb(255 255 255/.06);border:1px solid rgb(255 255 255/.14);border-radius:22px;padding:30px 26px;position:relative}
+.st .n{width:52px;height:52px;border-radius:14px;background:var(--sand);color:var(--gd);display:grid;place-items:center;font-size:26px;font-weight:700}
+.st b{display:block;margin-top:22px;font-size:30px;line-height:1.15}
+.st span{display:block;margin-top:10px;font-size:21px;color:var(--mut)}
+.st:not(:last-child)::after{content:'→';position:absolute;right:-20px;top:50%;transform:translateY(-50%);font-size:28px;color:var(--sand);opacity:.7}
+.row{display:flex;gap:28px;margin-top:60px}
+.pill{border:1px solid rgb(255 255 255/.18);background:rgb(255 255 255/.06);border-radius:999px;padding:16px 30px;font-size:28px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:64px}
+.tile{background:rgb(255 255 255/.06);border:1px solid rgb(255 255 255/.14);border-radius:22px;padding:30px 32px}
+.tile b{display:block;font-size:31px}.tile span{display:block;margin-top:10px;font-size:22px;line-height:1.4;color:var(--mut)}
+.mail{margin-top:40px;width:1180px;height:800px;border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 40px 120px rgb(0 0 0/.45);align-self:center;display:flex;flex-direction:column}
+.mailbar{background:#f1f3f4;color:#202124;padding:16px 26px;font-size:20px;border-bottom:1px solid #e0e0e0}
+.mailbar b{display:block;font-size:24px;margin-bottom:4px}
+.mailbody{flex:1;position:relative;overflow:hidden}
+.mail iframe{position:absolute;left:0;top:0;border:0;width:166.7%;height:166.7%;transform:scale(.6);transform-origin:0 0}
+.center{align-items:center;justify-content:center;text-align:center}
+</style></head><body>
+
+<section class="slide" id="title">
+  <span class="logo up" style="width:520px"></span>
+  <div class="kick up d1" style="margin-top:26px">Dye House ERP</div>
+  <h1 class="up d2" style="margin-top:auto;max-width:1350px">Every lot, from grey fabric to dispatch.</h1>
+  <p class="lead up d3" style="margin-top:30px">One system for the whole dye house. Each team sees its own work, the manager sees everything, and every step is on record.</p>
+</section>
+
+<section class="slide" id="flow">
+  <div class="kick up">How a lot moves</div>
+  <h2 class="up d1" style="margin-top:22px">Six stages. One clear hand-off at each.</h2>
+  <div class="stages">
+    <div class="st up d2"><div class="n">1</div><b>Grey inward</b><span>Stores</span></div>
+    <div class="st up d3"><div class="n">2</div><b>Lab · shade recipe</b><span>Lab</span></div>
+    <div class="st up d4"><div class="n">3</div><b>Dyeing</b><span>Dyeing</span></div>
+    <div class="st up d5"><div class="n">4</div><b>Finishing</b><span>Finishing</span></div>
+    <div class="st up d6"><div class="n">5</div><b>Quality check</b><span>QC · pass or re-dye</span></div>
+    <div class="st up d7"><div class="n">6</div><b>Packing & dispatch</b><span>Dispatch</span></div>
+  </div>
+  <div class="row up d8"><span class="pill">Each team sees only its own work</span><span class="pill">Press Done → next team, automatically</span></div>
+</section>
+
+<section class="slide" id="floor">
+  <div class="kick up">On the floor</div>
+  <h2 class="up d1" style="margin-top:22px;max-width:1300px">Built for the people doing the work.</h2>
+  <p class="lead up d2" style="margin-top:28px">On a phone or a shared screen: what's waiting, what's in progress, what's done today.</p>
+  <div class="row up d3"><span class="pill">▷ Start</span><span class="pill">✓ Done · send on</span><span class="pill">Only their own stage's form</span></div>
+</section>
+
+<section class="slide" id="email">
+  <div class="kick up">Invitations</div>
+  <h2 class="up d1" style="margin-top:18px">Branded invites, password resets.</h2>
+  <div class="mail up d2"><div class="mailbar"><b>You've been invited to join Emsworth Dye House</b>Emsworth Dye House &lt;noreply&gt; · to ravi.kumar</div><div class="mailbody"><iframe src="../out/email.html"></iframe></div></div>
+</section>
+
+<section class="slide" id="recap">
+  <span class="logo up" style="width:360px"></span>
+  <h2 class="up d1" style="margin-top:36px">Everything in one place.</h2>
+  <div class="grid">
+    <div class="tile up d2"><b>Team work lists</b><span>Start, Done, only their own stage. Phone-friendly.</span></div>
+    <div class="tile up d3"><b>End-to-end dashboard</b><span>Pipeline, bottleneck, lead time, QC first pass.</span></div>
+    <div class="tile up d4"><b>Floor board</b><span>Every lot live. Drag to move, list view, filters.</span></div>
+    <div class="tile up d5"><b>Re-dye tracking</b><span>QC fails go back to dyeing, counted automatically.</span></div>
+    <div class="tile up d6"><b>Users & access</b><span>Email invites, team roles, password resets.</span></div>
+    <div class="tile up d7"><b>Full audit trail</b><span>Every action, value and sign-in. Export to Excel.</span></div>
+  </div>
+</section>
+
+<section class="slide center" id="close">
+  <span class="logo up" style="width:620px"></span>
+  <div class="kick up d1" style="margin-top:30px">Dye House ERP</div>
+  <p class="lead up d3" style="margin-top:90px;color:#fff">Built for Emsworth by <b>Route34 Solutions</b></p>
+  <p class="lead up d4" style="margin-top:12px;font-size:28px">route34solutions.com</p>
+</section>
+
+<script>document.getElementById(new URLSearchParams(location.search).get('s') || 'title').classList.add('on')</script>
+</body></html>

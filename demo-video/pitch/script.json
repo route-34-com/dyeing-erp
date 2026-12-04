@@ -1,0 +1,113 @@
+[
+ {
+  "id": "01-title",
+  "kind": "slide",
+  "slide": "title",
+  "text": "This is the Emsworth Dye House E R P. It follows every lot of fabric, from the moment grey fabric arrives to the moment it leaves the gate, and shows every team exactly what to do next."
+ },
+ {
+  "id": "02-flow",
+  "kind": "slide",
+  "slide": "flow",
+  "text": "Every lot passes through six stages. Grey inward, the lab shade recipe, dyeing, finishing, quality check, and packing and dispatch. Each team signs in and sees only its own work. When a team presses Done, the lot moves to the next team by itself."
+ },
+ {
+  "id": "03-dashboard",
+  "kind": "desktop",
+  "text": "The manager signs in and lands on the dashboard, the whole floor end to end. Lots on the floor, what is past its target time, re-dyes, steps done today, dispatches this week, the average lead time, and the first-pass quality rate."
+ },
+ {
+  "id": "04-pipeline",
+  "kind": "desktop",
+  "text": "The pipeline shows how many lots are waiting at each stage, with the bottleneck flagged in red. Click any stage to open that team's list. Below it, lots coming in against lots going out, the lots running most late, and live activity as it happens."
+ },
+ {
+  "id": "05-board",
+  "kind": "desktop",
+  "text": "The floor board shows every lot where it is right now. Each card carries the dye colour, the weight, and a time bar against the stage target. Amber when it is close, red when it is late. One click highlights every late lot."
+ },
+ {
+  "id": "06-list",
+  "kind": "desktop",
+  "text": "Switch to the list view to scan everything at once, with late lots on top. Search by lot number, party or colour, filter by team, party, fabric or status, and export to Excel in one click. Dispatched lots from the last seven days stay visible at the bottom."
+ },
+ {
+  "id": "07-move",
+  "kind": "desktop",
+  "text": "When plans change, the manager simply drags a lot to another stage and gives a reason. The team it moves to sees it straight away, and the move is recorded."
+ },
+ {
+  "id": "08-history",
+  "kind": "desktop",
+  "text": "Open any lot to see its full story. Every stage, who started and finished it, the values they entered, their notes, how long it waited before anyone picked it up, and whether it ran late. A re-dye after a failed quality check shows up right in the timeline."
+ },
+ {
+  "id": "09-floor",
+  "kind": "slide",
+  "slide": "floor",
+  "text": "On the floor, teams work from their phones. The screen stays simple. What is waiting, what is in progress, and what is done today, with big Start and Done buttons."
+ },
+ {
+  "id": "10-stores",
+  "kind": "phone",
+  "role": "stores",
+  "text": "Stores registers grey fabric as it arrives. The lot number is given automatically. They weigh it, note the rolls and the rack, and press Done. The lot goes straight to the lab."
+ },
+ {
+  "id": "11-lab",
+  "kind": "phone",
+  "role": "lab",
+  "text": "The lab records the recipe number, confirms the shade match, and sends it on to dyeing."
+ },
+ {
+  "id": "12-dyeing",
+  "kind": "phone",
+  "role": "dyeing",
+  "text": "Dyeing presses Start when the lot goes into the machine, and Done when it comes out, noting the machine and the program."
+ },
+ {
+  "id": "13-qc-fail",
+  "kind": "phone",
+  "role": "qc",
+  "text": "Quality check passes or fails every lot. If the shade is off, they fail it with a reason, and it goes back to dyeing as a re-dye, counted and tracked automatically."
+ },
+ {
+  "id": "14-dispatch",
+  "kind": "phone",
+  "role": "dispatch",
+  "text": "Once it passes, dispatch packs it, enters the delivery challan and the vehicle number, and the lot is closed."
+ },
+ {
+  "id": "15-users",
+  "kind": "desktop",
+  "text": "In the office, Users and Access is where the manager brings people in. Invite someone by email, choose their team, and they see exactly what that team can do, before they even join. From here the manager can change a person's team, switch an account off, or send a password reset. The last manager can never be removed by mistake."
+ },
+ {
+  "id": "16-email",
+  "kind": "slide",
+  "slide": "email",
+  "text": "They receive a branded invitation to set their own password. Password resets and forgotten passwords work the same way, by email."
+ },
+ {
+  "id": "17-audit",
+  "kind": "desktop",
+  "text": "Every action lands in the audit trail. Sign-ins, every lot step with the values entered, moves, account and setting changes, even blocked attempts, with the time and where it came from. Ready to export."
+ },
+ {
+  "id": "18-report",
+  "kind": "desktop",
+  "text": "The late report shows which stage is slow and which lots ran late, for today, the last seven days or the last thirty, and lists every re-dye with its reason. In settings, the manager sets the target time for each stage."
+ },
+ {
+  "id": "19-recap",
+  "kind": "slide",
+  "slide": "recap",
+  "text": "Emsworth Dye House E R P. A clear work list for every team, the whole floor at a glance for the manager, and a complete record of every lot."
+ },
+ {
+  "id": "20-close",
+  "kind": "slide",
+  "slide": "close",
+  "text": "Built for Emsworth by Route thirty-four Solutions."
+ }
+]

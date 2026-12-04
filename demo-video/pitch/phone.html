@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Geist;src:url('../../frontend/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+*{margin:0;box-sizing:border-box}
+:root{--gd:#072826;--sand:#ffeddf;--mut:rgb(228 236 233/.72)}
+body{width:1920px;height:1080px;font-family:Geist,'Segoe UI',sans-serif;color:#fff;background:radial-gradient(1200px 800px at 80% 50%,#0f4744 0%,var(--gd) 62%);overflow:hidden;display:flex;align-items:center;padding:0 150px;gap:120px}
+.text{flex:1;max-width:900px}
+.logo{display:block;width:240px;background:var(--sand);-webkit-mask:url('../../frontend/public/brand/emsworth-logo.svg') center/contain no-repeat;mask:url('../../frontend/public/brand/emsworth-logo.svg') center/contain no-repeat;aspect-ratio:948/198;opacity:.9}
+.kick{margin-top:70px;display:inline-flex;align-items:center;gap:14px;font-size:22px;letter-spacing:.3em;text-transform:uppercase;color:var(--sand)}
+.kick .n{width:46px;height:46px;border-radius:12px;background:var(--sand);color:var(--gd);display:grid;place-items:center;font-size:22px;font-weight:700;letter-spacing:0}
+h2{margin-top:22px;font-size:66px;line-height:1.06;font-weight:600;letter-spacing:-1.5px}
+ul{margin-top:40px;list-style:none;display:grid;gap:22px}
+li{display:flex;gap:18px;font-size:30px;line-height:1.35;color:var(--mut)}
+li::before{content:'';flex:none;margin-top:14px;width:10px;height:10px;border-radius:50%;background:var(--sand)}
+.who{margin-top:48px;font-size:22px;color:var(--mut)}
+.phone{flex:none;width:430px;height:940px;border-radius:58px;background:#0b0b0b;padding:56px 20px 20px;box-shadow:0 50px 120px rgb(0 0 0/.5),inset 0 0 0 2px #2a2a2a;position:relative}
+.phone::after{content:'9:41';position:absolute;top:24px;left:52px;font-size:17px;font-weight:600;color:#fff}
+.phone::before{content:'';position:absolute;top:22px;left:50%;transform:translateX(-50%);width:110px;height:28px;border-radius:20px;background:#1c1c1c;z-index:2}
+.phone iframe{width:390px;height:864px;border:0;border-radius:40px;background:#f8f8f6;display:block}
+.up{opacity:0;transform:translateY(20px);animation:up .8s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes up{to{opacity:1;transform:none}}
+.d1{animation-delay:.2s}.d2{animation-delay:.45s}.d3{animation-delay:.7s}.d4{animation-delay:.95s}
+</style></head><body>
+<div class="text">
+  <span class="logo"></span>
+  <div class="kick up"><span class="n" id="n"></span><span id="team"></span></div>
+  <h2 class="up d1" id="title"></h2>
+  <ul id="points"></ul>
+  <div class="who up d4" id="who"></div>
+</div>
+<div class="phone"><iframe id="app" title="App"></iframe></div>
+<script>
+const S = {
+  stores: { n: 1, team: 'Stores · grey inward', title: 'Register fabric as it arrives', who: 'Murugan K · Stores', points: ['Lot number given automatically', 'Weigh, count rolls, note the rack', 'Done → goes straight to the lab'] },
+  lab: { n: 2, team: 'Lab · shade recipe', title: 'Recipe and shade match', who: 'Priya Shankar · Lab', points: ['Recipe number and dyes used', 'Shade matched first time or after correction', 'Done → on to dyeing'] },
+  dyeing: { n: 3, team: 'Dyeing', title: 'Start, then Done', who: 'Senthil Kumar · Dyeing', points: ['Start when it goes in the machine', 'Machine and program recorded', 'Time tracked against the 10 h target'] },
+  qc: { n: 5, team: 'Quality check', title: 'Pass, or send back for re‑dye', who: 'Kavitha Mohan · Quality check', points: ['Fail needs a reason', 'Goes back to dyeing automatically', 'Re-dyes counted and tracked'] },
+  dispatch: { n: 6, team: 'Packing & dispatch', title: 'Pack, challan, vehicle. Closed.', who: 'Vignesh R · Dispatch', points: ['Delivery challan and packed weight', 'Vehicle number for the truck', 'Lot closes and shows as dispatched'] },
+}
+const q = new URLSearchParams(location.search)
+const s = S[q.get('role')]
+document.getElementById('n').textContent = s.n
+document.getElementById('team').textContent = s.team
+document.getElementById('title').textContent = s.title
+document.getElementById('who').textContent = s.who
+document.getElementById('points').innerHTML = s.points.map((p, i) => `<li class="up d${i + 2}">${p}</li>`).join('')
+document.getElementById('app').src = q.get('app')
+</script>
+</body></html>
