@@ -1,4 +1,4 @@
-"""Local-only commands: `python -m app.cli seed` (example people + lots) and `python -m app.cli erase`."""
+"""Commands: `python -m app.cli migrate` (schema to latest), `seed` (example people + lots) and `erase`."""
 import json
 import sys
 from datetime import datetime, timedelta, timezone
@@ -90,6 +90,11 @@ def seed() -> None:
     print("Example people and 12 lots added.")
 
 
+def upgrade() -> None:
+    migrate(get_engine())
+    print("Database is up to date.")
+
+
 def erase() -> None:
     with write_transaction() as conn:
         run(conn, "TRUNCATE steps, lots, people RESTART IDENTITY CASCADE")
@@ -97,4 +102,4 @@ def erase() -> None:
 
 
 if __name__ == "__main__":
-    {"seed": seed, "erase": erase}[sys.argv[1]]()
+    {"migrate": upgrade, "seed": seed, "erase": erase}[sys.argv[1]]()

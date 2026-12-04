@@ -1,0 +1,8 @@
+.pgdata
+backend/.venv
+backend/.env
+**/__pycache__
+**/node_modules
+frontend/dist
+demo-video
+.playwright-mcp
