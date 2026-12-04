@@ -115,7 +115,7 @@ function BoardColumns({ stages, lots, loading, focus, matches }: {
       <p className="-mt-2 text-xs text-muted-foreground">Drag a card to another stage to move it there.</p>
       <DndContext sensors={sensors} onDragStart={onStart} onDragEnd={onEnd} onDragCancel={() => setDragging(null)}>
         <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-          <div className="grid gap-3" style={{ gridTemplateColumns: stages.length > 2 ? `repeat(${stages.length}, minmax(200px, 1fr))` : `repeat(${stages.length || 1}, minmax(200px, 420px))`, minWidth: stages.length > 1 ? 1220 : undefined }}>
+          <div className="grid gap-3" style={{ gridTemplateColumns: stages.length > 2 ? `repeat(${stages.length}, minmax(11.5rem, 1fr))` : `repeat(${stages.length || 1}, minmax(11.5rem, 26rem))`, minWidth: stages.length > 2 ? `${stages.length * 12}rem` : undefined }}>
             {stages.map((s) => {
               const here = lots.filter((l) => l.stage === s.key)
               const lateHere = here.filter((l) => l.late).length

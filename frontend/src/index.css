@@ -135,8 +135,11 @@
   html {
     @apply font-sans;
     }
+  @media (min-width: 768px) {
+    html { font-size: 15px; }
+  }
   @media (min-width: 1024px) {
-    html { font-size: 14px; }
+    html { font-size: clamp(13px, calc(0.47vw + 6px), 16px); }
   }
 }
 @layer components {
