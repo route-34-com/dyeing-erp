@@ -27,43 +27,16 @@ export function PickPage() {
     onError: (e: Error) => toast.error(e.message),
   })
   return (
-    <div className="grid min-h-svh lg:grid-cols-[minmax(420px,36%)_1fr]">
-      <aside className="sticky top-0 hidden h-svh flex-col gap-10 overflow-hidden bg-sidebar px-12 py-10 text-sidebar-foreground lg:flex">
-        <Brand />
-        <div>
-          <h1 className="text-[2rem] leading-tight font-semibold tracking-tight text-white">Every lot, from grey fabric to dispatch.</h1>
-          <p className="mt-3 max-w-md text-sidebar-foreground/70">Each team sees only its own work. Press Done and the lot moves to the next team. The manager sees every lot and what is running late.</p>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col">
-          <p className="mb-4 text-[11px] font-medium tracking-wide text-sidebar-foreground/50 uppercase">How a lot moves</p>
-          <ol className="flex max-h-[600px] min-h-0 flex-1 flex-col justify-between">
-            {st?.stages.map((s, i) => {
-              const Icon = ROLE_ICON[s.role]
-              const last = i === st.stages.length - 1
-              return (
-                <li key={s.key} className="relative flex flex-1 items-start gap-4">
-                  {!last && <span className="absolute top-10 bottom-0 left-[19px] w-px bg-sidebar-border" />}
-                  <span className="relative grid size-10 shrink-0 place-items-center rounded-full border border-sidebar-border bg-sidebar-accent text-white"><Icon className="size-4.5" /></span>
-                  <span className="flex min-w-0 flex-1 items-baseline justify-between gap-3 pt-2">
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium text-white"><span className="mr-2 text-sidebar-foreground/45 tabular-nums">{s.position}</span>{s.name}</span>
-                      <span className="block text-xs text-sidebar-foreground/55">{st.roles[s.role]} team</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-sidebar-foreground/55 tabular-nums">target {s.target_hours} h</span>
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
-        </div>
-      </aside>
-      <main className="flex items-center justify-center px-5 py-10 sm:px-12">
-        <form className="w-full max-w-[680px]"
+    <div className="flex min-h-svh flex-col items-center bg-background px-4 py-8 sm:px-8 sm:py-10">
+      <Brand />
+      <main className="my-auto w-full max-w-[760px] py-6">
+        <form className="rounded-2xl border bg-card p-6 shadow-sm sm:p-9"
           onSubmit={(e) => { e.preventDefault(); if (!role) { toast.error('Pick your team first'); return } login.mutate() }}>
-          <div className="mb-8 lg:hidden"><Brand dark /></div>
-          <h2 className="text-3xl font-semibold tracking-tight">Sign in</h2>
-          <p className="mt-1.5 text-muted-foreground">Pick your team to open its work list.</p>
-          <fieldset className="mt-8">
+          <div className="text-center">
+            <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
+            <p className="mt-1.5 text-muted-foreground">Pick your team to open its work list.</p>
+          </div>
+          <fieldset className="mt-6">
             <legend className="sr-only">Team</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {ROLE_ORDER.map((r) => {
@@ -71,9 +44,9 @@ export function PickPage() {
                 const on = role === r
                 return (
                   <button key={r} type="button" aria-pressed={on} onClick={() => setRole(r)}
-                    className={cn('flex h-[76px] items-center gap-4 rounded-xl border bg-card px-4 text-left transition',
+                    className={cn('flex h-16 items-center gap-4 rounded-xl border bg-background px-4 text-left transition',
                       'hover:border-foreground/40 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none',
-                      on && 'border-foreground ring-1 ring-foreground',
+                      on && 'border-foreground bg-card ring-1 ring-foreground',
                       r === 'manager' && 'sm:col-span-2')}>
                     <span className={cn('grid size-11 shrink-0 place-items-center rounded-lg transition', on ? 'bg-foreground text-background' : 'bg-muted text-foreground')}>
                       <Icon className="size-5" />
@@ -93,11 +66,11 @@ export function PickPage() {
           <div className="mt-7 grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="username">Username</Label>
-              <Input id="username" className="h-12 bg-card" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+              <Input id="username" className="h-12" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" className="h-12 bg-card" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input id="password" className="h-12" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
           </div>
           <Button type="submit" className="mt-6 h-13 w-full rounded-xl text-base" disabled={login.isPending}>
@@ -106,17 +79,32 @@ export function PickPage() {
           <p className="mt-3 text-center text-xs text-muted-foreground">Demo: username and password are not checked yet.</p>
         </form>
       </main>
+      <footer className="w-full max-w-[760px]">
+        <p className="mb-3 text-center text-[11px] font-medium tracking-wide text-muted-foreground uppercase">How a lot moves</p>
+        <ol className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {st?.stages.map((s) => {
+            const Icon = ROLE_ICON[s.role]
+            return (
+              <li key={s.key} className="flex flex-col items-center gap-1.5 rounded-lg px-1 py-2 text-center">
+                <span className="grid size-9 place-items-center rounded-full border bg-card"><Icon className="size-4" /></span>
+                <span className="text-xs leading-tight font-medium"><span className="text-muted-foreground tabular-nums">{s.position}.</span> {s.name}</span>
+                <span className="text-[11px] text-muted-foreground tabular-nums">target {s.target_hours} h</span>
+              </li>
+            )
+          })}
+        </ol>
+      </footer>
     </div>
   )
 }
 
-function Brand({ dark = false }: { dark?: boolean }) {
+function Brand() {
   return (
     <div className="flex items-center gap-2.5">
-      <span className={cn('grid size-9 place-items-center rounded-lg', dark ? 'bg-primary text-primary-foreground' : 'bg-sidebar-primary text-sidebar-primary-foreground')}><Droplets className="size-5" /></span>
+      <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Droplets className="size-5" /></span>
       <span className="leading-tight">
-        <span className={cn('block text-lg font-semibold', !dark && 'text-white')}>Dye House</span>
-        <span className={cn('block text-xs', dark ? 'text-muted-foreground' : 'text-sidebar-foreground/60')}>Floor ERP</span>
+        <span className="block text-lg font-semibold">Dye House</span>
+        <span className="block text-xs text-muted-foreground">Floor ERP</span>
       </span>
     </div>
   )
