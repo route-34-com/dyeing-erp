@@ -7,11 +7,10 @@ import { Dropdown } from '@/components/shared/dropdown'
 import { Page } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api, qs } from '@/lib/api'
 import type { AuditEntry, UserRow } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { Spinner } from '@/components/ui/spinner'
+import { Loading, Spinner } from '@/components/ui/spinner'
 
 const ACTIONS: Record<string, string> = {
   'auth.login': 'signed in', 'auth.login_failed': 'failed to sign in', 'auth.logout': 'signed out',
@@ -24,10 +23,6 @@ const ACTIONS: Record<string, string> = {
   'email.test': 'sent a test email to', 'access.denied': 'was refused at',
 }
 const GROUPS: [string, string][] = [['lot', 'Lot work'], ['user', 'People & access'], ['auth', 'Sign-ins'], ['setting', 'Settings'], ['access', 'Blocked attempts']]
-const TONE: Record<string, string> = {
-  lot: 'bg-primary/10 text-primary', user: 'bg-muted text-foreground', auth: 'bg-muted text-muted-foreground',
-  stage: 'bg-warning/15 text-warning-foreground', email: 'bg-warning/15 text-warning-foreground', access: 'bg-destructive/10 text-destructive',
-}
 
 export const actionText = (e: AuditEntry) => ACTIONS[e.action] ?? e.action
 
@@ -40,26 +35,39 @@ function value(v: unknown): string {
   return String(v)
 }
 
-/** Every recorded detail: from → to changes, fields entered, notes. */
-function Details({ details }: { details: Record<string, unknown> }) {
-  const entries = Object.entries(details).filter(([, v]) => v !== '' && v !== null && v !== undefined)
-  if (!entries.length) return <span className="text-muted-foreground">—</span>
+function Chip({ k, v }: { k: string; v: unknown }) {
+  const change = v && typeof v === 'object' && 'from' in (v as object) && 'to' in (v as object)
   return (
-    <dl className="grid gap-0.5 text-xs">
-      {entries.map(([k, v]) => {
-        const change = v && typeof v === 'object' && 'from' in (v as object) && 'to' in (v as object)
-        return (
-          <div key={k} className="flex flex-wrap gap-x-1.5">
-            <dt className="text-muted-foreground">{label(k)}:</dt>
-            <dd className="font-medium">{change ? <><span className="text-muted-foreground line-through">{value((v as { from: unknown }).from)}</span> → {value((v as { to: unknown }).to)}</> : value(v)}</dd>
-          </div>
-        )
-      })}
-    </dl>
+    <span className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-xs">
+      <span className="text-muted-foreground">{label(k)}</span>
+      {change ? <><span className="text-muted-foreground line-through">{value((v as { from: unknown }).from)}</span><span>→</span><b className="font-medium">{value((v as { to: unknown }).to)}</b></>
+        : <b className="font-medium">{value(v)}</b>}
+    </span>
   )
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })
+/** Recorded values as small chips; what a team entered is spread out so each field reads on its own. */
+function Details({ details }: { details: Record<string, unknown> }) {
+  const flat = Object.entries(details).flatMap(([k, v]): [string, unknown][] =>
+    k === 'entered' && v && typeof v === 'object' ? Object.entries(v as Record<string, unknown>) : [[k, v]])
+    .filter(([k, v]) => v !== '' && v !== null && v !== undefined && !['typed', 'checks', 'method', 'path'].includes(k))
+  if (!flat.length) return null
+  return <div className="mt-1.5 flex flex-wrap gap-1.5">{flat.map(([k, v]) => <Chip key={k} k={k} v={v} />)}</div>
+}
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+const dayKey = (iso: string) => new Date(iso).toDateString()
+function dayTitle(iso: string) {
+  const d = new Date(iso)
+  if (d.toDateString() === new Date().toDateString()) return 'Today'
+  if (d.toDateString() === new Date(Date.now() - 86_400_000).toDateString()) return 'Yesterday'
+  return d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+}
+const KIND: Record<string, [string, string]> = {
+  lot: ['Lot work', 'bg-primary/10 text-primary'], user: ['People', 'bg-muted text-foreground'],
+  auth: ['Sign-in', 'bg-muted text-muted-foreground'], stage: ['Setting', 'bg-warning/15 text-warning-foreground'],
+  email: ['Setting', 'bg-warning/15 text-warning-foreground'], access: ['Blocked', 'bg-destructive/10 text-destructive'],
+}
 
 /** Who did what, when, to which lot or person, with every value; newest first. */
 export function AuditPage() {
@@ -75,6 +83,7 @@ export function AuditPage() {
   })
   const entries = list.data?.pages.flatMap((p) => p.entries) ?? []
   const active = Object.values(filter).some(Boolean)
+  const groups = [...entries.reduce((m, e) => m.set(dayKey(e.at), [...(m.get(dayKey(e.at)) ?? []), e]), new Map<string, AuditEntry[]>())]
   return (
     <Page title="Audit Trail" description="Every sign-in, change and lot movement, with who did it, when, the values and where from."
       actions={<Button variant="outline" nativeButton={false} render={<a href={`/api/audit/export${qs(filter)}`} download />}><Download />Export CSV</Button>}>
@@ -91,33 +100,44 @@ export function AuditPage() {
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">To<Input type="date" className="h-10 w-40" value={filter.to} onChange={(e) => set('to')(e.target.value)} /></label>
         {active && <Button variant="ghost" className="h-10" onClick={() => setFilter({ q: '', person: '', group: '', from: '', to: '' })}><X />Clear</Button>}
       </div>
-      <div className="overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/50 hover:bg-muted/50">
-              <TableHead className="w-48 pl-4">When</TableHead><TableHead>What happened</TableHead>
-              <TableHead>Details</TableHead><TableHead className="pr-4 text-right">From</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {entries.map((e) => {
-              const kind = e.action.split('.')[0]
-              return (
-                <TableRow key={e.id} className={cn('align-top', e.action === 'access.denied' && 'bg-destructive/[0.03]')}>
-                  <TableCell className="pl-4 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{when(e.at)}</TableCell>
-                  <TableCell className="whitespace-normal">
-                    <span className={cn('mr-2 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium', TONE[kind] ?? 'bg-muted')}>{e.action}</span>
-                    <b className="font-medium">{e.person_name || 'Someone'}</b> {actionText(e)}{' '}
-                    {e.entity === 'lot' && e.entity_id ? <Link to={`/lots/${e.entity_id}`} className="font-semibold hover:underline">{e.label}</Link> : e.label !== e.person_name && <b className="font-medium">{e.label}</b>}
-                  </TableCell>
-                  <TableCell className="whitespace-normal"><Details details={e.details} /></TableCell>
-                  <TableCell className="pr-4 text-right text-xs text-muted-foreground tabular-nums">{e.ip || '—'}</TableCell>
-                </TableRow>
-              )
-            })}
-            {!list.isLoading && !entries.length && <TableRow><TableCell colSpan={4} className="py-12 text-center text-muted-foreground">Nothing recorded{active ? ' for these filters' : ' yet'}.</TableCell></TableRow>}
-          </TableBody>
-        </Table>
+      <div className="grid gap-5">
+        {groups.map(([key, items]) => (
+          <section key={key} className="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <header className="flex items-baseline justify-between border-b bg-muted/40 px-5 py-2.5">
+              <h2 className="text-sm font-semibold">{dayTitle(items[0].at)}</h2>
+              <span className="text-xs text-muted-foreground">{items.length} {items.length === 1 ? 'entry' : 'entries'}</span>
+            </header>
+            <ol className="divide-y">
+              {items.map((e) => {
+                const [kind, tone] = KIND[e.action.split('.')[0]] ?? ['Other', 'bg-muted']
+                const denied = e.action === 'access.denied'
+                const lotWork = e.action.startsWith('lot.')
+                const rest = Object.fromEntries(Object.entries(e.details).filter(([k]) => !(k === 'stage' && lotWork) && !(denied && k === 'reason')))
+                return (
+                  <li key={e.id} className={cn('flex gap-4 px-5 py-3.5 transition-colors hover:bg-muted/30', denied && 'bg-destructive/[0.03]')}>
+                    <span className={cn('grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold', denied ? 'bg-destructive/10 text-destructive' : 'bg-muted')}>
+                      {(e.person_name || 'S').charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm leading-snug">
+                        <b className="font-semibold">{e.person_name || (e.action.startsWith('user.invite_') || e.action === 'user.reset_requested' ? 'Someone' : 'System')}</b> {actionText(e)}{' '}
+                        {e.entity === 'lot' && e.entity_id ? <Link to={`/lots/${e.entity_id}`} className="font-semibold underline-offset-4 hover:underline">{e.label}</Link>
+                          : e.label !== e.person_name && <b className="font-semibold">{e.label}</b>}
+                        {lotWork && typeof e.details.stage === 'string' && <span className="text-muted-foreground"> at {e.details.stage}</span>}
+                        {denied && typeof e.details.reason === 'string' && <span className="text-muted-foreground"> · {e.details.reason}</span>}
+                      </p>
+                      <Details details={rest} />
+                      <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">{clock(e.at)}{e.ip && ` · ${e.ip}`}</p>
+                    </div>
+                    <span className={cn('h-fit shrink-0 rounded-md px-2 py-0.5 text-xs font-medium', tone)}>{kind}</span>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+        ))}
+        {list.isLoading && <Loading />}
+        {!list.isLoading && !entries.length && <p className="rounded-xl border bg-card py-12 text-center text-sm text-muted-foreground">Nothing recorded{active ? ' for these filters' : ' yet'}.</p>}
       </div>
       {list.hasNextPage && <Button variant="outline" className="justify-self-center" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>{list.isFetchingNextPage && <Spinner />}Load older entries</Button>}
     </Page>

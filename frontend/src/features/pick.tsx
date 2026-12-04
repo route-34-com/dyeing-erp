@@ -40,13 +40,12 @@ export function PickPage() {
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); login.mutate() }}>
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{open ? 'Type your name or username and press Sign in.' : 'Use the username or email and password from your invitation.'}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Use the username or email and password from your invitation.</p>
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="username">{open ? 'Name or username' : 'Username or email'}</Label>
+          <Label htmlFor="username">Username or email</Label>
           <Input id="username" className="h-11" autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
         </div>
-        {!open && (
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
@@ -60,7 +59,6 @@ export function PickPage() {
             </button>
           </div>
         </div>
-        )}
         <Button type="submit" className="h-11 text-base" disabled={login.isPending || !username || (!open && !password)}>
           {login.isPending ? <><Spinner />Signing in…</> : <>Sign in<ArrowRight /></>}
         </Button>
