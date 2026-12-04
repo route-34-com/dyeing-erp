@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { ClipboardList, History, LayoutDashboard, LogOut, SquareKanban, type LucideIcon, Menu, Pin, PinOff, Settings, TriangleAlert, Users } from 'lucide-react'
+import { ChevronDown, ClipboardList, History, LayoutDashboard, LogOut, SquareKanban, type LucideIcon, Menu, Pin, PinOff, Settings, TriangleAlert, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
-import { Brand } from '@/components/shared/brand'
+import { Brand, EmsworthLogo } from '@/components/shared/brand'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { api } from '@/lib/api'
 import { useStages } from '@/lib/hooks'
 import { can, useMeQuery, useSignOut } from '@/lib/me'
 import { ROLE_ICON, ROLE_ORDER } from '@/lib/roles'
-import type { Board, Me, Role } from '@/lib/types'
+import type { Board, Me, Role, Todo } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Loading } from '@/components/ui/spinner'
 
@@ -45,6 +46,7 @@ export function Layout() {
   const wide = pinned || peek
   if (isLoading) return <Loading className="min-h-svh" />
   if (!me) return <Navigate to="/" replace />
+  if (!can(me, 'board.view')) return <WorkerLayout me={me} zoom={zoom} />
   return (
     <div className={cn('min-h-svh lg:grid', pinned ? 'lg:grid-cols-[17.5rem_1fr]' : 'lg:grid-cols-[4.5rem_1fr]')}>
       <aside className="sticky top-0 z-30 hidden h-screen lg:block" onMouseEnter={() => !pinned && setPeek(true)} onMouseLeave={() => setPeek(false)}>
@@ -62,6 +64,50 @@ export function Layout() {
           <Sidebar key={pathname} me={me} onPick={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
+      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <div className="mx-auto max-w-[1500px]" style={zoom !== 1 ? { zoom } : undefined}><Outlet /></div>
+      </main>
+    </div>
+  )
+}
+
+/** Team accounts use one screen, so a slim top bar replaces the sidebar and the work gets the full width. */
+function WorkerLayout({ me, zoom }: { me: Me; zoom: number }) {
+  const signOut = useSignOut()
+  const { data: st } = useStages()
+  const { data: todo } = useQuery({ queryKey: ['todo', me.role], queryFn: () => api.get<Todo>(`/api/todo/${me.role}`), refetchInterval: 10_000 })
+  const late = todo ? [...todo.waiting, ...todo.in_progress].filter((l) => l.late).length : 0
+  const team = st?.roles[me.role] ?? me.role
+  return (
+    <div className="min-h-svh">
+      <header className="sticky top-0 z-20 bg-sidebar text-white">
+        <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-10">
+          <NavLink to="/my" className="flex flex-col items-center gap-1" aria-label="My work">
+            <EmsworthLogo className="w-28 text-sand sm:w-32" />
+            <span className="hidden text-[9px] font-medium tracking-[0.2em] text-white/60 uppercase sm:block">Dye House ERP</span>
+          </NavLink>
+          <span className="hidden h-8 w-px bg-white/15 sm:block" />
+          <NavLink to="/my" className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate text-base font-semibold">{team}</span>
+            <span className="hidden text-sm text-white/60 md:inline">My work</span>
+          </NavLink>
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            {late > 0 && <span title={`${late} past target`} className="rounded-md bg-destructive px-2 py-1 text-xs font-semibold tabular-nums">{late} late</span>}
+            <DropdownMenu>
+              <DropdownMenuTrigger aria-label="Account menu" className="flex items-center gap-2 rounded-lg py-1 pr-2 pl-1 outline-none hover:bg-sidebar-accent">
+                <span className="grid size-9 place-items-center rounded-full bg-sidebar-accent font-semibold">{me.name.trim().charAt(0).toUpperCase()}</span>
+                <span className="hidden text-left leading-tight sm:block"><span className="block text-sm font-medium">{me.name}</span><span className="block text-xs text-white/60">{team}</span></span>
+                <ChevronDown className="size-4 text-white/60" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuGroup><DropdownMenuLabel>{me.name}<span className="block text-xs font-normal text-muted-foreground">{team} team</span></DropdownMenuLabel></DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={signOut}><LogOut />Sign out</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </header>
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-[1500px]" style={zoom !== 1 ? { zoom } : undefined}><Outlet /></div>
       </main>
