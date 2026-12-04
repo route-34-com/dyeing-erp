@@ -31,7 +31,7 @@ export function BoardFilters({ value, onChange, lots, teams }: {
   const uniq = (pick: (l: OpenLot) => string) => [...new Set(lots.map(pick))].sort().map((v): [string, string] => [v, v])
   const active = Object.values(value).some(Boolean)
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3">
+    <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 shadow-xs">
       <label className="grid min-w-52 flex-1 gap-1 text-xs font-medium text-muted-foreground">
         Search
         <span className="relative">

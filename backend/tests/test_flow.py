@@ -1,28 +1,42 @@
 """Walks one lot through every stage, including a failed QC, against a throwaway schema."""
 import os
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 os.environ["DB_SCHEMA"] = "dye_test"
+LITE = not os.environ.get("DATABASE_URL", "").startswith("postgres")
+LITE_FILE = Path(tempfile.gettempdir()) / "dyeing_erp_test.db"
+if LITE:
+    os.environ["DATABASE_URL"] = f"sqlite:///{LITE_FILE.as_posix()}"
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.database import get_engine
+from app.core.database import get_engine, reset_engine
 from app.db.rows import run, scalar
 from app.factory import create_app
 
 
-@pytest.fixture
-def client():
+def wipe():
+    if LITE:
+        reset_engine()
+        LITE_FILE.unlink(missing_ok=True)
+        return
     with get_engine().connect() as conn, conn.begin():
         run(conn, "DROP SCHEMA IF EXISTS dye_test CASCADE")
+
+
+@pytest.fixture
+def client():
+    wipe()
     with TestClient(create_app()) as c:
         with get_engine().connect() as conn, conn.begin():
             for name, role in [("S", "stores"), ("L", "lab"), ("D", "dyeing"), ("F", "finishing"), ("Q", "qc"),
                                ("P", "dispatch"), ("M", "manager")]:
                 run(conn, "INSERT INTO people (name, role) VALUES (?, ?)", (name, role))
         yield c
-    with get_engine().connect() as conn, conn.begin():
-        run(conn, "DROP SCHEMA dye_test CASCADE")
+    wipe()
 
 
 ID = {"stores": 1, "lab": 2, "dyeing": 3, "finishing": 4, "qc": 5, "dispatch": 6, "manager": 7}
@@ -89,7 +103,7 @@ def test_late_after_target(client):
     lot = c.post("/api/lots", json={"party": "P", "fabric": "F", "colour": "Navy", "grey_kg": 50},
                  headers=as_("stores")).json()["id"]
     with get_engine().connect() as conn, conn.begin():
-        run(conn, "UPDATE steps SET entered_at = now() - interval '3 hours' WHERE lot_id = ?", (lot,))
+        run(conn, "UPDATE steps SET entered_at = ? WHERE lot_id = ?", (datetime.now(timezone.utc) - timedelta(hours=3), lot))
         assert scalar(conn, "SELECT target_hours FROM stages WHERE key = 'inward'") == 2
     assert c.get("/api/board").json()["lots"][0]["late"] is True
     assert c.put("/api/stages/inward", json={"target_hours": 5}, headers=as_("stores")).status_code == 403

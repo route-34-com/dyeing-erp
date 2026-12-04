@@ -45,7 +45,7 @@ export function PickPage() {
                 return (
                   <button key={r} type="button" aria-pressed={on} onClick={() => setRole(r)}
                     className={cn('flex h-14 items-center gap-3 rounded-lg border bg-background px-3 text-left transition',
-                      'hover:border-foreground/40 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none',
+                      'hover:-translate-y-0.5 hover:border-foreground/40 hover:shadow-sm focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none',
                       on && 'border-foreground bg-card ring-1 ring-foreground',
                       r === 'manager' && 'sm:col-span-2')}>
                     <span className={cn('grid size-9 shrink-0 place-items-center rounded-md transition', on ? 'bg-foreground text-background' : 'bg-muted text-foreground')}>

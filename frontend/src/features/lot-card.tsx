@@ -37,7 +37,7 @@ export function StatePill({ started }: { started: boolean }) {
 /** One lot: dye colour on the left edge, lot no. and party, colour and weight, then time against the stage target. */
 export function LotCard({ lot, children, compact = false }: { lot: OpenLot; children?: ReactNode; compact?: boolean }) {
   return (
-    <div className={cn('relative min-w-0 overflow-hidden rounded-lg border bg-card transition hover:border-foreground/25',
+    <div className={cn('relative min-w-0 overflow-hidden rounded-lg border bg-card shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md',
       lot.late && 'border-destructive/45')}>
       <span className="absolute inset-y-0 left-0 w-1" style={{ background: colourOf(lot.colour) }} />
       <div className={cn('grid gap-2.5 py-3 pr-3 pl-4', compact && 'gap-2 py-2.5')}>

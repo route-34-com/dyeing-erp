@@ -18,8 +18,8 @@ export function Stat({ label, value, tone = 'default', hint, active, onClick }: 
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag type={onClick ? 'button' : undefined} onClick={onClick} aria-pressed={onClick ? !!active : undefined}
-      className={cn('flex min-w-0 flex-col gap-1.5 rounded-xl border border-l-4 border-l-transparent bg-card px-4 py-3 text-left transition',
-        onClick && 'cursor-pointer hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none',
+      className={cn('flex min-w-0 flex-col gap-1.5 rounded-xl border border-l-4 border-l-transparent bg-card px-4 py-3 text-left shadow-xs transition duration-150',
+        onClick && 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none',
         active && cn('bg-muted/60', EDGE[tone]))}>
       <span className="truncate text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
       <span className={cn('text-2xl leading-none font-semibold tabular-nums', VALUE[tone])}>{value}</span>

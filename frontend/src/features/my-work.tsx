@@ -99,7 +99,7 @@ export function MyWorkPage() {
         empty="Lots you finish today show here. Drop a card here to finish it.">
         {data?.done_today.map((d) => (
           <Link key={`${d.id}-${d.finished_at}`} to={`/lots/${d.id}`}
-            className={cn('flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-sm transition hover:border-foreground/25', focus === 'late' && !d.late && 'opacity-35')}>
+            className={cn('flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-sm shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md', focus === 'late' && !d.late && 'opacity-35')}>
             <Swatch colour={d.colour} />
             <span className="min-w-0 flex-1">
               <span className="font-medium">{d.lot_no}</span> <span className="text-muted-foreground">· {d.colour}</span>

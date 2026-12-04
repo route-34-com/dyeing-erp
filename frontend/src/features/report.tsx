@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 
 function Panel({ title, sub, children, className }: { title: string; sub?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn('min-w-0 overflow-hidden rounded-xl border bg-card', className)}>
+    <section className={cn('min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs', className)}>
       <header className="border-b px-5 py-3"><h2 className="text-sm font-semibold">{title}</h2>{sub && <p className="text-xs text-muted-foreground">{sub}</p>}</header>
       {children}
     </section>

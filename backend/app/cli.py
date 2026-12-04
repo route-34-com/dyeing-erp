@@ -1,9 +1,12 @@
-"""Commands: `python -m app.cli migrate` (schema to latest), `seed` (example people + lots) and `erase`."""
+"""Commands: `migrate` (schema to latest), `seed` (example people + lots), `erase`, and `mock` (rebuild data/mock.db)."""
 import json
 import sys
 from datetime import datetime, timedelta, timezone
 
-from app.core.database import get_engine, write_transaction
+from app.core.config import get_settings
+from app.core.database import get_engine, make_engine, write_transaction
+from app.db.mock import mark_built
+from app.db.dialect import Sql
 from app.db.migrate import migrate
 from app.db.rows import run, scalar
 
@@ -42,9 +45,10 @@ NORMAL = {"inward": (0.5, 1), "lab": (1, 3.5), "dyeing": (1.5, 7), "finishing": 
           "dispatch": (0.5, 2)}
 
 
-def seed() -> None:
-    migrate(get_engine())
-    with write_transaction() as conn:
+def seed(engine=None) -> None:
+    engine = engine or get_engine()
+    migrate(engine)
+    with write_transaction(engine) as conn:
         if scalar(conn, "SELECT COUNT(*) FROM people"):
             print("Already has data. Run `python -m app.cli erase` first.")
             return
@@ -79,7 +83,7 @@ def seed() -> None:
                 fail = redye and stage == "qc"
                 data = {"result": "Fail", "reason": "Shade lighter than approved lab dip"} if fail else DATA[stage](kg)
                 run(conn, "INSERT INTO steps (lot_id, stage, entered_at, started_at, started_by, finished_at, finished_by, "
-                          "result, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)",
+                          f"result, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, {Sql(conn).json_param})",
                     (lot_id, stage, entered, started, person, finished, person,
                      "fail" if fail else ("pass" if stage == "qc" else "done"), json.dumps(data)))
                 t = finished
@@ -95,11 +99,29 @@ def upgrade() -> None:
     print("Database is up to date.")
 
 
+def mock() -> None:
+    """Rebuild the committed example database from the seed data."""
+    settings = get_settings()
+    settings.mock_db.unlink(missing_ok=True)
+    engine = make_engine(f"sqlite:///{settings.mock_db.as_posix()}")
+    try:
+        seed(engine)
+    finally:
+        engine.dispose()
+    mark_built(settings.mock_db)
+    print(f"Wrote {settings.mock_db}")
+
+
 def erase() -> None:
     with write_transaction() as conn:
-        run(conn, "TRUNCATE steps, lots, people RESTART IDENTITY CASCADE")
+        if conn.dialect.name == "sqlite":
+            for table in ("steps", "lots", "people"):
+                run(conn, f"DELETE FROM {table}")
+            run(conn, "DELETE FROM sqlite_sequence WHERE name IN ('steps', 'lots', 'people')")
+        else:
+            run(conn, "TRUNCATE steps, lots, people RESTART IDENTITY CASCADE")
     print("All people and lots removed.")
 
 
 if __name__ == "__main__":
-    {"migrate": upgrade, "seed": seed, "erase": erase}[sys.argv[1]]()
+    {"migrate": upgrade, "seed": seed, "erase": erase, "mock": mock}[sys.argv[1]]()

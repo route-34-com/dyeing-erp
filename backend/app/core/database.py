@@ -3,9 +3,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import Request
-from sqlalchemy import Connection, Engine, create_engine
+from sqlalchemy import Connection, Engine, create_engine, event
 
 from app.core.config import get_settings
+from app.db.mock import ensure_working_copy
 
 _engine: Engine | None = None
 READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -21,10 +22,27 @@ def schema_name() -> str:
 
 
 def make_engine(url: str) -> Engine:
-    """Create a Postgres engine whose connections work in the ERP's schema."""
+    """Create an engine: SQLite with foreign keys on, or Postgres working in the ERP's schema."""
+    if url.startswith("sqlite"):
+        settings = get_settings()
+        if url == f"sqlite:///{settings.working_db.as_posix()}":
+            ensure_working_copy(settings.mock_db, settings.working_db)
+        engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 15})
+
+        @event.listens_for(engine, "connect")
+        def _pragmas(dbapi_conn, _):
+            dbapi_conn.execute("PRAGMA foreign_keys = ON")
+            dbapi_conn.execute("PRAGMA busy_timeout = 15000")
+
+        return engine
     size = get_settings().db_pool_size
     return create_engine(url, pool_size=size, max_overflow=size, pool_pre_ping=True,
                          connect_args={"application_name": "dyeing_erp", "options": f"-c search_path={schema_name()}"})
+
+
+def is_sqlite(conn_or_engine) -> bool:
+    """Tell whether a connection or engine talks to SQLite."""
+    return conn_or_engine.dialect.name == "sqlite"
 
 
 def get_engine() -> Engine:

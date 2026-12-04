@@ -11,10 +11,14 @@ depends_on = None
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
     op.execute("ALTER TABLE steps DROP CONSTRAINT steps_result_check")
     op.execute("ALTER TABLE steps ADD CONSTRAINT steps_result_check CHECK (result IN ('done', 'pass', 'fail', 'moved'))")
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
     op.execute("ALTER TABLE steps DROP CONSTRAINT steps_result_check")
     op.execute("ALTER TABLE steps ADD CONSTRAINT steps_result_check CHECK (result IN ('done', 'pass', 'fail'))")

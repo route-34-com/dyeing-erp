@@ -4,7 +4,8 @@ import json
 from sqlalchemy import Connection
 
 from app.core.errors import HttpError
-from app.db.rows import one, rows, run, scalar
+from app.db.dialect import Sql
+from app.db.rows import marks, one, rows, run, scalar
 
 ROLES = {
     "stores": "Stores", "lab": "Lab", "dyeing": "Dyeing", "finishing": "Finishing",
@@ -45,20 +46,32 @@ FORMS: dict[str, list[dict]] = {
     ],
 }
 
-# Hours a step has taken so far (still open) or took (finished).
-HOURS = "EXTRACT(EPOCH FROM (COALESCE(s.finished_at, now()) - s.entered_at)) / 3600.0"
+def hours_sql(q: Sql) -> str:
+    """Hours a step has taken so far (still open) or took (finished)."""
+    return q.hours(f"COALESCE(s.finished_at, {q.now})", "s.entered_at")
 
-OPEN_STEP = f"""
+
+def open_step_sql(q: Sql) -> str:
+    h = hours_sql(q)
+    return f"""
 SELECT l.id, l.lot_no, l.party, l.fabric, l.colour, l.grey_kg, l.rolls, l.due_date, l.redyes,
        s.id AS step_id, s.stage, s.entered_at, s.started_at, st.target_hours,
        p.name AS started_by_name,
-       ROUND(({HOURS})::numeric, 1) AS hours,
-       ({HOURS}) > st.target_hours AS late
+       {q.round1(h)} AS hours,
+       {h} > st.target_hours AS late
 FROM lots l
 JOIN steps s ON s.lot_id = l.id AND s.finished_at IS NULL
 JOIN stages st ON st.key = s.stage
 LEFT JOIN people p ON p.id = s.started_by
 """
+
+
+def flags(items: list[dict]) -> list[dict]:
+    """Make yes/no columns real booleans (SQLite gives 0 or 1)."""
+    for item in items:
+        if "late" in item:
+            item["late"] = bool(item["late"])
+    return items
 
 
 def stages(conn: Connection) -> list[dict]:
@@ -100,8 +113,9 @@ def create_lot(conn: Connection, body: dict, person_id: int) -> int:
 
 
 def next_lot_no(conn: Connection) -> str:
-    n = scalar(conn, "SELECT COALESCE(MAX(NULLIF(regexp_replace(lot_no, '\\D', '', 'g'), '')::int), 1000) + 1 FROM lots")
-    return f"L-{n}"
+    numbers = [int(digits) for (no,) in run(conn, "SELECT lot_no FROM lots")
+               if (digits := "".join(ch for ch in no if ch.isdigit()))]
+    return f"L-{max(numbers, default=1000) + 1}"
 
 
 def open_step(conn: Connection, lot_id: int) -> dict:
@@ -122,7 +136,7 @@ def start(conn: Connection, lot_id: int, person_id: int) -> None:
     check_role(p, step)
     if step["started_at"]:
         raise HttpError(400, "Already started")
-    run(conn, "UPDATE steps SET started_at = now(), started_by = ? WHERE id = ?", (p["id"], step["id"]))
+    run(conn, f"UPDATE steps SET started_at = {Sql(conn).now}, started_by = ? WHERE id = ?", (p["id"], step["id"]))
 
 
 def finish(conn: Connection, lot_id: int, person_id: int, data: dict, note: str = "") -> str:
@@ -143,8 +157,9 @@ def finish(conn: Connection, lot_id: int, person_id: int, data: dict, note: str 
         result = "pass" if clean["result"] == "Pass" else "fail"
         if result == "fail" and not clean.get("reason"):
             raise HttpError(400, "Say why it failed")
-    run(conn, "UPDATE steps SET started_at = COALESCE(started_at, now()), started_by = COALESCE(started_by, ?), "
-              "finished_at = now(), finished_by = ?, result = ?, data = ?::jsonb, note = ? WHERE id = ?",
+    q = Sql(conn)
+    run(conn, f"UPDATE steps SET started_at = COALESCE(started_at, {q.now}), started_by = COALESCE(started_by, ?), "
+              f"finished_at = {q.now}, finished_by = ?, result = ?, data = {q.json_param}, note = ? WHERE id = ?",
         (p["id"], p["id"], result, json_text(clean), note.strip(), step["id"]))
     if result == "fail":
         run(conn, "UPDATE lots SET redyes = redyes + 1 WHERE id = ?", (lot_id,))
@@ -155,7 +170,7 @@ def finish(conn: Connection, lot_id: int, person_id: int, data: dict, note: str 
     if nxt:
         enter(conn, lot_id, nxt)
         return nxt
-    run(conn, "UPDATE lots SET stage = NULL, closed_at = now() WHERE id = ?", (lot_id,))
+    run(conn, f"UPDATE lots SET stage = NULL, closed_at = {q.now} WHERE id = ?", (lot_id,))
     return "dispatched"
 
 
@@ -172,7 +187,7 @@ def move(conn: Connection, lot_id: int, person_id: int, stage: str, reason: str 
         raise HttpError(400, "No such stage")
     if stage == step["stage"]:
         raise HttpError(400, "The lot is already there")
-    run(conn, "UPDATE steps SET finished_at = now(), finished_by = ?, result = 'moved', note = ? WHERE id = ?",
+    run(conn, f"UPDATE steps SET finished_at = {Sql(conn).now}, finished_by = ?, result = 'moved', note = ? WHERE id = ?",
         (p["id"], reason.strip(), step["id"]))
     enter(conn, lot_id, stage)
 
@@ -182,14 +197,17 @@ def todo(conn: Connection, role: str) -> dict:
     stage_keys = [s["key"] for s in rows(conn, "SELECT key FROM stages WHERE role = ?", (role,))]
     if not stage_keys:
         raise HttpError(404, "No such role")
-    open_rows = rows(conn, OPEN_STEP + " WHERE s.stage = ANY(?) ORDER BY s.entered_at", (stage_keys,))
-    done = rows(conn, f"""
+    q = Sql(conn)
+    h = hours_sql(q)
+    within = f"s.stage IN ({marks(stage_keys)})"
+    open_rows = flags(rows(conn, open_step_sql(q) + f" WHERE {within} ORDER BY s.entered_at", stage_keys))
+    done = flags(rows(conn, f"""
         SELECT l.id, l.lot_no, l.party, l.fabric, l.colour, l.grey_kg, s.finished_at, s.result, p.name AS by_name,
-               ROUND(({HOURS})::numeric, 1) AS hours, ({HOURS}) > st.target_hours AS late, st.target_hours
+               {q.round1(h)} AS hours, {h} > st.target_hours AS late, st.target_hours
         FROM steps s JOIN lots l ON l.id = s.lot_id JOIN stages st ON st.key = s.stage
         LEFT JOIN people p ON p.id = s.finished_by
-        WHERE s.stage = ANY(?) AND s.finished_at >= date_trunc('day', now())
-        ORDER BY s.finished_at DESC""", (stage_keys,))
+        WHERE {within} AND s.finished_at >= {q.today}
+        ORDER BY s.finished_at DESC""", stage_keys))
     return {
         "waiting": [r for r in open_rows if not r["started_at"]],
         "in_progress": [r for r in open_rows if r["started_at"]],
@@ -198,9 +216,10 @@ def todo(conn: Connection, role: str) -> dict:
 
 
 def board(conn: Connection) -> dict:
-    lots = rows(conn, OPEN_STEP + " ORDER BY s.entered_at")
+    q = Sql(conn)
+    lots = flags(rows(conn, open_step_sql(q) + " ORDER BY s.entered_at"))
     dispatched = rows(conn, "SELECT id, lot_no, party, colour, grey_kg, closed_at, redyes FROM lots "
-                            "WHERE stage IS NULL AND closed_at >= now() - interval '7 days' ORDER BY closed_at DESC")
+                            f"WHERE stage IS NULL AND closed_at >= {q.days_ago} ORDER BY closed_at DESC", (7,))
     return {"lots": lots, "dispatched": dispatched}
 
 
@@ -209,38 +228,44 @@ def lot_detail(conn: Connection, lot_id: int) -> dict:
                     "WHERE l.id = ?", (lot_id,))
     if not lot:
         raise HttpError(404, "Lot not found")
-    lot["steps"] = rows(conn, f"""
+    q = Sql(conn)
+    h = hours_sql(q)
+    wait = q.hours(f"COALESCE(s.started_at, {q.now})", "s.entered_at")
+    lot["steps"] = flags(rows(conn, f"""
         SELECT s.id, s.stage, st.name AS stage_name, s.entered_at, s.started_at, s.finished_at, s.result, s.data,
                s.note, ps.name AS started_by, pf.name AS finished_by, st.target_hours,
-               ROUND(({HOURS})::numeric, 1) AS hours, ({HOURS}) > st.target_hours AS late,
-               ROUND((EXTRACT(EPOCH FROM (COALESCE(s.started_at, now()) - s.entered_at)) / 3600.0)::numeric, 1)
-                   AS wait_hours
+               {q.round1(h)} AS hours, {h} > st.target_hours AS late, {q.round1(wait)} AS wait_hours
         FROM steps s JOIN stages st ON st.key = s.stage
         LEFT JOIN people ps ON ps.id = s.started_by LEFT JOIN people pf ON pf.id = s.finished_by
-        WHERE s.lot_id = ? ORDER BY s.entered_at, s.id""", (lot_id,))
+        WHERE s.lot_id = ? ORDER BY s.entered_at, s.id""", (lot_id,)))
+    for step in lot["steps"]:
+        if isinstance(step["data"], str):
+            step["data"] = json.loads(step["data"] or "{}")
     return lot
 
 
 def report(conn: Connection, days: int) -> dict:
     """Per stage: how many done, average hours, how many late, for the last N days."""
-    since = "now() - make_interval(days => ?::int)"
+    q = Sql(conn)
+    h = hours_sql(q)
+    since = q.days_ago
     by_stage = rows(conn, f"""
         SELECT st.key, st.name, st.target_hours,
                COUNT(s.id) FILTER (WHERE s.finished_at IS NOT NULL) AS done,
-               ROUND(AVG({HOURS}) FILTER (WHERE s.finished_at IS NOT NULL)::numeric, 1) AS avg_hours,
-               COUNT(s.id) FILTER (WHERE s.finished_at IS NOT NULL AND {HOURS} > st.target_hours) AS late,
+               {q.round1(f"AVG({h}) FILTER (WHERE s.finished_at IS NOT NULL)")} AS avg_hours,
+               COUNT(s.id) FILTER (WHERE s.finished_at IS NOT NULL AND {h} > st.target_hours) AS late,
                COUNT(s.id) FILTER (WHERE s.finished_at IS NULL) AS open_now,
-               COUNT(s.id) FILTER (WHERE s.finished_at IS NULL AND {HOURS} > st.target_hours) AS late_now
+               COUNT(s.id) FILTER (WHERE s.finished_at IS NULL AND {h} > st.target_hours) AS late_now
         FROM stages st LEFT JOIN steps s ON s.stage = st.key AND (s.finished_at IS NULL OR s.finished_at >= {since})
-        GROUP BY st.key ORDER BY st.position""", (days,))
+        GROUP BY st.key, st.name, st.target_hours, st.position ORDER BY st.position""", (days,))
     late_steps = rows(conn, f"""
         SELECT l.id AS lot_id, l.lot_no, l.party, st.name AS stage_name, s.started_at, s.finished_at,
-               ROUND(({HOURS})::numeric, 1) AS hours, st.target_hours
+               {q.round1(h)} AS hours, st.target_hours
         FROM steps s JOIN lots l ON l.id = s.lot_id JOIN stages st ON st.key = s.stage
-        WHERE {HOURS} > st.target_hours AND (s.finished_at IS NULL OR s.finished_at >= {since})
+        WHERE {h} > st.target_hours AND (s.finished_at IS NULL OR s.finished_at >= {since})
         ORDER BY s.finished_at DESC NULLS FIRST LIMIT 50""", (days,))
     redyes = rows(conn, f"""
-        SELECT l.id AS lot_id, l.lot_no, l.party, l.colour, s.finished_at, s.data->>'reason' AS reason
+        SELECT l.id AS lot_id, l.lot_no, l.party, l.colour, s.finished_at, {q.json_get('s.data', 'reason')} AS reason
         FROM steps s JOIN lots l ON l.id = s.lot_id
         WHERE s.result = 'fail' AND s.finished_at >= {since} ORDER BY s.finished_at DESC""", (days,))
     return {"by_stage": by_stage, "late_steps": late_steps, "redyes": redyes}

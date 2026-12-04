@@ -42,7 +42,7 @@ export function LotPage() {
         <Button variant="outline" onClick={() => navigate(-1)}><ArrowLeft />Back</Button>
       </div>
 
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-xs sm:grid-cols-4">
         {[['Colour', <span key="c" className="flex items-center gap-2"><Swatch colour={lot.colour} />{lot.colour}</span>],
           ['Grey weight', `${lot.grey_kg} kg${lot.rolls ? ` · ${lot.rolls} rolls` : ''}`],
           ['Came in', timeText(lot.created_at)],
@@ -53,7 +53,7 @@ export function LotPage() {
         ))}
       </dl>
 
-      <ol className="flex overflow-x-auto rounded-xl border bg-card p-4">
+      <ol className="flex overflow-x-auto rounded-xl border bg-card p-4 shadow-xs">
         {st.stages.map((s, i) => {
           const state = finished || i < current ? 'done' : i === current ? 'now' : 'next'
           const Icon = ROLE_ICON[s.role]
@@ -75,7 +75,7 @@ export function LotPage() {
         })}
       </ol>
 
-      <section className="rounded-xl border bg-card">
+      <section className="rounded-xl border bg-card shadow-xs">
         <header className="border-b px-5 py-3"><h2 className="text-sm font-semibold">Timeline</h2></header>
         <ol className="relative px-5 py-2">
           {lot.steps.map((s, i) => {

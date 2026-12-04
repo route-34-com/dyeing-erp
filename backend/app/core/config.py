@@ -13,7 +13,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
 
     port: int = 4700
-    database_url: str = "postgresql://localhost/dyeing_erp"
+    database_url: str = ""
+    sqlite_path: Path | None = None
     db_schema: str = "dye"
     data_dir: Path = ROOT_DIR / "data"
     cookie_secure: bool = False
@@ -22,12 +23,26 @@ class Settings(BaseSettings):
 
     @property
     def db_url(self) -> str:
-        """Return the Postgres address for the psycopg driver."""
+        """Return the SQLAlchemy address: Postgres when DATABASE_URL is set, else the mock SQLite file."""
         url = self.database_url.strip()
+        if not url:
+            return f"sqlite:///{self.working_db.as_posix()}"
+        if url.startswith("sqlite:///"):
+            return url
         for prefix in ("postgresql+psycopg://", "postgresql://", "postgres://"):
             if url.startswith(prefix):
                 return "postgresql+psycopg://" + url[len(prefix):]
-        raise RuntimeError("DATABASE_URL must start with postgresql://")
+        raise RuntimeError("DATABASE_URL must start with postgresql:// or sqlite:///")
+
+    @property
+    def mock_db(self) -> Path:
+        """Return the committed SQLite file with the example lots (never written by the app)."""
+        return self.data_dir / "mock.db"
+
+    @property
+    def working_db(self) -> Path:
+        """Return the SQLite file the app works in when no DATABASE_URL is set."""
+        return self.sqlite_path or self.data_dir / "dev.db"
 
     @property
     def frontend_dist(self) -> Path:

@@ -82,7 +82,7 @@ export function BoardPage() {
           </header>
           <div className="flex flex-wrap gap-2 p-3">
             {data.dispatched.map((d) => (
-              <Link key={d.id} to={`/lots/${d.id}`} className="flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition hover:bg-muted/60">
+              <Link key={d.id} to={`/lots/${d.id}`} className="flex items-center gap-2.5 rounded-lg border bg-card px-3 py-2 text-sm shadow-xs transition duration-150 hover:-translate-y-0.5 hover:shadow-md">
                 <Swatch colour={d.colour} />
                 <span><span className="font-semibold">{d.lot_no}</span> <span className="text-muted-foreground">· {d.party} · {timeText(d.closed_at)}{d.redyes > 0 && ` · ${d.redyes} re-dye`}</span></span>
               </Link>
@@ -157,7 +157,7 @@ function LotList({ stages, lots, loading }: { stages: Stage[]; lots: OpenLot[]; 
   const order = (l: OpenLot) => stages.find((s) => s.key === l.stage)?.position ?? 99
   const rows = [...lots].sort((a, b) => Number(b.late) - Number(a.late) || order(a) - order(b) || b.hours / b.target_hours - a.hours / a.target_hours)
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50 hover:bg-muted/50">

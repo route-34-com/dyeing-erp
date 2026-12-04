@@ -1,15 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
   "regions": [
     "sin1"
   ],
-  "installCommand": "cd frontend && npm ci",
-  "buildCommand": "cd frontend && npm run build",
+  "buildCommand": "cd frontend && npm ci && npm run build",
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/index.py": {
       "maxDuration": 30,
-      "includeFiles": "backend/{app,migrations}/**"
+      "includeFiles": "{backend/app,backend/migrations,data}/**"
     }
   },
   "rewrites": [

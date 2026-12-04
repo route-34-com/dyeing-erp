@@ -16,7 +16,8 @@ def alembic_config() -> Config:
 def migrate(engine: Engine) -> None:
     """Create the schema if needed and bring it to the latest revision."""
     with engine.connect() as conn, conn.begin():
-        run(conn, f"CREATE SCHEMA IF NOT EXISTS {schema_name()}")
+        if engine.dialect.name != "sqlite":
+            run(conn, f"CREATE SCHEMA IF NOT EXISTS {schema_name()}")
         config = alembic_config()
         config.attributes["connection"] = conn
         command.upgrade(config, "head")

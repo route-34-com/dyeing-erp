@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from functools import lru_cache
 from typing import Any
@@ -39,8 +39,26 @@ def plain(value):
     return value
 
 
+def stamp(value: datetime) -> str:
+    """Write a moment the way SQLite keeps it: UTC ISO text that sorts and compares as time."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{value.microsecond // 1000:03d}Z"
+
+
+def lite_param(value):
+    """Turn Python dates into the text SQLite stores."""
+    if isinstance(value, datetime):
+        return stamp(value)
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
 def run(conn: Connection, sql: str, params: Params = ()) -> CursorResult:
     """Run one statement written with ? placeholders."""
+    if conn.dialect.name == "sqlite":
+        return conn.exec_driver_sql(sql, tuple(lite_param(v) for v in params))
     return conn.exec_driver_sql(driver_sql(sql), tuple(params))
 
 
