@@ -22,7 +22,7 @@ export function TargetsPage() {
   )
 }
 
-function TargetRow({ stage, who }: { stage: Stage; who: string }) {
+export function TargetRow({ stage, who }: { stage: Stage; who: string }) {
   const [value, setValue] = useState(String(stage.target_hours))
   const qc = useQueryClient()
   const save = useMutation({

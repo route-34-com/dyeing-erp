@@ -1,17 +1,35 @@
-import { useSyncExternalStore } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
 
-import type { Person } from '@/lib/types'
+import { api, ApiError } from '@/lib/api'
+import type { Me } from '@/lib/types'
 
-const listeners = new Set<() => void>()
-const read = () => localStorage.getItem('person')
-
-export function setMe(p: Person | null) {
-  if (p) localStorage.setItem('person', JSON.stringify(p))
-  else localStorage.removeItem('person')
-  listeners.forEach((l) => l())
+export function useMeQuery() {
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      try { return await api.get<Me>('/api/me') } catch (e) { if (e instanceof ApiError && e.status === 401) return null; throw e }
+    },
+    staleTime: 60_000,
+  })
 }
 
-export function useMe(): Person | null {
-  const raw = useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, read)
-  return raw ? (JSON.parse(raw) as Person) : null
+export function useMe(): Me | null {
+  return useMeQuery().data ?? null
+}
+
+export function can(me: Me | null, permission: string) {
+  return !!me?.permissions[permission]
+}
+
+export const homeFor = (me: Me) => (me.permissions['dashboard.view'] ? '/dashboard' : '/my')
+
+export function useSignOut() {
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  return async () => {
+    await api.post('/api/logout').catch(() => undefined)
+    qc.clear()
+    navigate('/', { replace: true })
+  }
 }

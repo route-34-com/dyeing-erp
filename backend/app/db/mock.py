@@ -5,7 +5,8 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-STAMPS = {"lots": ["created_at", "closed_at"], "steps": ["entered_at", "started_at", "finished_at"]}
+STAMPS = {"lots": ["created_at", "closed_at"], "steps": ["entered_at", "started_at", "finished_at"],
+          "audit_log": ["at"], "people": ["created_at"]}
 
 
 def mark_built(path: Path) -> None:

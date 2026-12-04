@@ -66,7 +66,7 @@ def test_sent_email_uses_card_and_link(login, monkeypatch):
     out = invite(login("manager"), email="q@example.com", role="qc", name="Qadir")
     assert out == {"id": out["id"], "emailed": True}
     to, subject, html = sent[0]
-    assert to == "q@example.com" and subject == "You've been invited to join Dye House"
+    assert to == "q@example.com" and subject == "You've been invited to join Emsworth Dye House"
     assert "INVITATION" in html.upper() and "Accept Invitation" in html and "/invite#t=" in html
     assert "expire in 7 days" in html and "Sent on" in html and "IST" in html
 
@@ -109,7 +109,7 @@ def test_reset_link_and_forgot_password(login, anon, monkeypatch):
     monkeypatch.setattr(access, "email_ready", lambda: True)
     answer = anon.post("/api/auth/forgot-password", json={"email": "QC@test.local"}).json()["message"]
     unknown = anon.post("/api/auth/forgot-password", json={"email": "nobody@test.local"}).json()["message"]
-    assert answer == unknown and sent == [("qc@test.local", "Reset your Dye House password")]
+    assert answer == unknown and sent == [("qc@test.local", "Reset your Emsworth Dye House password")]
 
 
 def test_roles_describe_access_and_invite_shows_it(login, anon, monkeypatch):

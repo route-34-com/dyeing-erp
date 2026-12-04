@@ -3,10 +3,12 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 
-from app.core.config import get_settings
+from app.core.config import BACKEND_DIR, get_settings
+from app.services.email_templates import LOGO_CID
 
 log = logging.getLogger("dye.mail")
 TIMEOUT_SECONDS = 20
+LOGO = BACKEND_DIR / "app" / "assets" / "email-logo.png"
 
 
 class MailError(Exception):
@@ -31,6 +33,9 @@ def send_mail(to: str, subject: str, html: str, text: str) -> bool:
     message["Subject"] = subject
     message.set_content(text)
     message.add_alternative(html, subtype="html")
+    if f"cid:{LOGO_CID}" in html and LOGO.exists():
+        message.get_payload()[1].add_related(LOGO.read_bytes(), "image", "png", cid=f"<{LOGO_CID}>",
+                                             disposition="inline", filename="emsworth.png")
     try:
         if s.smtp_tls == "ssl":
             server = smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, timeout=TIMEOUT_SECONDS,

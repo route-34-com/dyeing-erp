@@ -89,3 +89,15 @@ def test_admin_account_from_settings(monkeypatch, anon):
         ensure_admin(conn)
     assert anon.post("/api/login", json={"username": "boss@example.com", "password": "very-long-pass-1"}).status_code == 200
     assert anon.get("/api/me").json()["role"] == "manager"
+
+
+def test_dashboard_end_to_end(login):
+    s, m = login("stores"), login("manager")
+    lot = s.post("/api/lots", json=LOT).json()["id"]
+    m.post(f"/api/lots/{lot}/move", json={"stage": "qc"})
+    m.post(f"/api/lots/{lot}/done", json={"data": {"result": "Pass"}})
+    m.post(f"/api/lots/{lot}/done", json={"data": {"dc_no": "D1", "packed_kg": "95"}})
+    d = m.get("/api/dashboard").json()
+    assert len(d["throughput"]) == 7 and d["throughput"][-1]["in"] == 1 and d["throughput"][-1]["out"] == 1
+    assert d["dispatched_today"] == 1 and d["lead_time_hours"] is not None
+    assert d["qc_first_pass"] == 100

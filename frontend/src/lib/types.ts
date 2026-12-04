@@ -31,3 +31,26 @@ export type Report = {
   late_steps: { lot_id: number; lot_no: string; party: string; stage_name: string; started_at: string | null; finished_at: string | null; hours: number; target_hours: number }[]
   redyes: { lot_id: number; lot_no: string; party: string; colour: string; finished_at: string; reason: string | null }[]
 }
+
+export type Me = {
+  id: number; name: string; role: Role; username: string; email: string | null; status: string
+  permissions: Record<string, boolean>; access: string[]
+}
+export type RoleInfo = { key: Role; name: string; access: string[]; permissions: Record<string, boolean> }
+export type Meta = { demo: boolean; demo_password: string | null; demo_accounts: { username: string; team: string }[] }
+export type UserRow = {
+  id: number; name: string; email: string | null; username: string | null; role: Role; status: 'invited' | 'active' | 'disabled'
+  created_at: string | null; last_login_at: string | null; you: boolean
+}
+export type LinkResult = { id?: number; emailed: boolean; link?: string; warning?: string }
+export type AuditEntry = {
+  id: number; at: string; person_id: number | null; person_name: string; action: string; entity: string | null
+  entity_id: number | null; label: string; details: Record<string, unknown>; ip: string
+}
+export type Dashboard = {
+  on_floor: number; kg_on_floor: number; late: number; redyes: number; done_today: number; dispatched_today: number
+  dispatched_week: number; kg_dispatched_week: number
+  by_stage: { key: string; name: string; target_hours: number; lots: number; late: number; kg: number }[]
+  late_lots: OpenLot[]; recent: AuditEntry[]
+  throughput: { day: string; in: number; out: number }[]; lead_time_hours: number | null; qc_first_pass: number | null
+}

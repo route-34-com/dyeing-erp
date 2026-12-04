@@ -8,6 +8,9 @@ import { RouterProvider } from 'react-router'
 import { router } from '@/app/router'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { applyPalette } from '@/lib/palette'
+
+applyPalette()
 
 const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, staleTime: 3_000, retry: 1 } } })
 

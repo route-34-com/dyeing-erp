@@ -96,7 +96,34 @@ def seed(engine=None) -> None:
                 run(conn, "UPDATE lots SET redyes = 1 WHERE id = ?", (lot_id,))
             if stop == "done":
                 run(conn, "UPDATE lots SET stage = NULL, closed_at = ? WHERE id = ?", (t, lot_id))
+        backfill_audit(conn)
     print("Example people and 12 lots added.")
+
+
+def backfill_audit(conn) -> None:
+    """Write the audit history the example lots would have produced."""
+    from app.db.rows import rows
+
+    entries = []
+    for lot in rows(conn, "SELECT l.id, l.lot_no, l.party, l.colour, l.grey_kg, l.created_at, p.id AS pid, p.name "
+                          "FROM lots l JOIN people p ON p.role = 'stores' ORDER BY l.id"):
+        entries.append((lot["created_at"], lot["pid"], lot["name"], "lot.create", lot["id"], lot["lot_no"],
+                        {"party": lot["party"], "colour": lot["colour"], "grey_kg": lot["grey_kg"]}))
+    for st in rows(conn, "SELECT s.lot_id, l.lot_no, g.name AS stage, s.started_at, s.finished_at, s.result, s.data, "
+                         "ps.id AS sid, ps.name AS sname, pf.id AS fid, pf.name AS fname FROM steps s "
+                         "JOIN lots l ON l.id = s.lot_id JOIN stages g ON g.key = s.stage "
+                         "LEFT JOIN people ps ON ps.id = s.started_by LEFT JOIN people pf ON pf.id = s.finished_by"):
+        if st["started_at"] and st["sid"]:
+            entries.append((st["started_at"], st["sid"], st["sname"], "lot.start", st["lot_id"], st["lot_no"], {"stage": st["stage"]}))
+        if st["finished_at"] and st["fid"]:
+            data = json.loads(st["data"]) if isinstance(st["data"], str) else (st["data"] or {})
+            action = "lot.fail_qc" if st["result"] == "fail" else "lot.done"
+            entries.append((st["finished_at"], st["fid"], st["fname"], action, st["lot_id"], st["lot_no"],
+                            {"stage": st["stage"], "entered": data}))
+    entries.sort(key=lambda e: str(e[0]))
+    for at, pid, name, action, lot_id, label, details in entries:
+        run(conn, "INSERT INTO audit_log (at, person_id, person_name, action, entity, entity_id, label, details) "
+                  "VALUES (?, ?, ?, ?, 'lot', ?, ?, ?)", (at, pid, name, action, lot_id, label, json.dumps(details)))
 
 
 def upgrade() -> None:
