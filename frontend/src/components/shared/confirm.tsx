@@ -4,6 +4,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Spinner } from '@/components/ui/spinner'
 
 /** In-app confirmation for anything destructive; never the browser's confirm(). */
 export function Confirm({ title, children, action, onConfirm, onClose, busy }: {
@@ -18,7 +19,7 @@ export function Confirm({ title, children, action, onConfirm, onClose, busy }: {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={busy} onClick={onConfirm}>{action}</AlertDialogAction>
+          <AlertDialogAction variant="destructive" disabled={busy} onClick={onConfirm}>{busy && <Spinner />}{action}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

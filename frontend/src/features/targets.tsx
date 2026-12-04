@@ -9,6 +9,7 @@ import { api } from '@/lib/api'
 import { useStages } from '@/lib/hooks'
 import { ROLE_ICON } from '@/lib/roles'
 import type { Stage } from '@/lib/types'
+import { Spinner } from '@/components/ui/spinner'
 
 /** Manager sets how many hours each stage should take; past that a lot shows as late. */
 export function TargetsPage() {
@@ -36,7 +37,7 @@ export function TargetRow({ stage, who }: { stage: Stage; who: string }) {
       <div className="min-w-0 flex-1"><div className="font-medium">{stage.position}. {stage.name}</div><div className="text-xs text-muted-foreground">{who} team</div></div>
       <Input className="h-10 w-20 text-right tabular-nums" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
       <span className="w-10 text-sm text-muted-foreground">hours</span>
-      <Button type="submit" className="h-10" disabled={save.isPending || value === String(stage.target_hours)}>Save</Button>
+      <Button type="submit" className="h-10" disabled={save.isPending || value === String(stage.target_hours)}>{save.isPending && <Spinner />}Save</Button>
     </form>
   )
 }

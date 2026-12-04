@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     database_url: str = ""
     sqlite_path: Path | None = None
     jwt_secret: str = ""
+    auth_required: bool = False
     admin_email: str = ""
     admin_password: str = ""
     admin_name: str = "Route34"

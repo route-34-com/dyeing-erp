@@ -32,6 +32,8 @@ def login(request: Request, response: Response, conn: Conn, body: dict = Body(..
     name = str(body.get("username") or "").strip().lower()
     password = str(body.get("password") or "")
     ip = client_ip(request)
+    if not get_settings().auth_required:
+        return open_login(request, response, conn, name, ip)
     key = f"{name}|{ip}"
     minutes = lockout.minutes_left(key)
     if minutes:
@@ -49,6 +51,20 @@ def login(request: Request, response: Response, conn: Conn, body: dict = Body(..
     create_session(conn, request, response, person["id"])
     execute(conn, "UPDATE people SET last_login_at = ? WHERE id = ?", (datetime.now(timezone.utc), person["id"]))
     record(conn, person, "auth.login", "person", person["id"], person["name"], {}, ip)
+    return {"id": person["id"], "name": person["name"], "role": person["role"]}
+
+
+def open_login(request: Request, response: Response, conn, name: str, ip: str):
+    """Sign-in checks are off: a matching username or email signs in as that person, anything else as the manager."""
+    person = find_login(conn, name) if name else None
+    if not person or person["status"] != "active" or not person["active"]:
+        person = one(conn, "SELECT id, name, role FROM people WHERE role = 'manager' AND status = 'active' AND active "
+                           "ORDER BY id LIMIT 1")
+    if not person:
+        raise HttpError(400, "No manager account exists yet")
+    create_session(conn, request, response, person["id"])
+    execute(conn, "UPDATE people SET last_login_at = ? WHERE id = ?", (datetime.now(timezone.utc), person["id"]))
+    record(conn, person, "auth.login", "person", person["id"], person["name"], {"typed": name, "checks": "off"}, ip)
     return {"id": person["id"], "name": person["name"], "role": person["role"]}
 
 
@@ -78,4 +94,5 @@ def meta():
     """Tell the sign-in page whether it runs on the demo data, and which demo accounts exist."""
     demo = not get_settings().database_url.strip()
     accounts = [{"username": role, "team": flow.ROLES[role]} for role in flow.ROLES] if demo else []
-    return {"demo": demo, "demo_password": DEMO_PASSWORD if demo else None, "demo_accounts": accounts}
+    return {"demo": demo, "demo_password": DEMO_PASSWORD if demo else None, "demo_accounts": accounts,
+            "auth_required": get_settings().auth_required}

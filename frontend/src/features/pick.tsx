@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -11,8 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { homeFor, useMeQuery } from '@/lib/me'
-import { ROLE_ICON } from '@/lib/roles'
-import type { Me, Meta, Role } from '@/lib/types'
+import type { Me, Meta } from '@/lib/types'
+import { Loading, Spinner } from '@/components/ui/spinner'
 
 /** Sign in with username or email and password; on the demo data, one click fills a demo account. */
 export function PickPage() {
@@ -32,19 +32,21 @@ export function PickPage() {
     },
     onError: (e: Error) => toast.error(e.message),
   })
+  const open = meta ? !meta.auth_required : false
   if (me) return <Navigate to={homeFor(me)} replace />
-  if (isLoading) return null
+  if (isLoading) return <Loading className="min-h-svh" />
   return (
     <AuthShell>
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); login.mutate() }}>
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Use the username or email and password from your invitation.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{open ? 'Type your name or username and press Sign in.' : 'Use the username or email and password from your invitation.'}</p>
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="username">Username or email</Label>
+          <Label htmlFor="username">{open ? 'Name or username' : 'Username or email'}</Label>
           <Input id="username" className="h-11" autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
         </div>
+        {!open && (
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
@@ -58,26 +60,11 @@ export function PickPage() {
             </button>
           </div>
         </div>
-        <Button type="submit" className="h-11 text-base" disabled={login.isPending || !username || !password}>
-          {login.isPending ? <LoaderCircle className="animate-spin" /> : <>Sign in<ArrowRight /></>}
+        )}
+        <Button type="submit" className="h-11 text-base" disabled={login.isPending || !username || (!open && !password)}>
+          {login.isPending ? <><Spinner />Signing in…</> : <>Sign in<ArrowRight /></>}
         </Button>
       </form>
-      {meta?.demo && (
-        <div className="mt-6 border-t pt-5">
-          <p className="text-center text-xs font-medium tracking-wide text-muted-foreground uppercase">Demo accounts · password {meta.demo_password}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {meta.demo_accounts.map((a) => {
-              const Icon = ROLE_ICON[a.username as Role]
-              return (
-                <button key={a.username} type="button" onClick={() => { setUsername(a.username); setPassword(meta.demo_password ?? '') }}
-                  className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-left text-sm shadow-xs transition hover:-translate-y-0.5 hover:border-foreground/40 hover:shadow-sm">
-                  <Icon className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">{a.team}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
       {forgot && <ForgotDialog onClose={() => setForgot(false)} />}
     </AuthShell>
   )
@@ -106,7 +93,7 @@ function ForgotDialog({ onClose }: { onClose: () => void }) {
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{answer ? 'Close' : 'Cancel'}</Button>
-          {!answer && <Button type="submit" form="forgot" disabled={send.isPending || !email}>Send reset link</Button>}
+          {!answer && <Button type="submit" form="forgot" disabled={send.isPending || !email}>{send.isPending && <Spinner />}Send reset link</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

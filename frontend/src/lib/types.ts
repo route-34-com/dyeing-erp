@@ -37,7 +37,7 @@ export type Me = {
   permissions: Record<string, boolean>; access: string[]
 }
 export type RoleInfo = { key: Role; name: string; access: string[]; permissions: Record<string, boolean> }
-export type Meta = { demo: boolean; demo_password: string | null; demo_accounts: { username: string; team: string }[] }
+export type Meta = { demo: boolean; demo_password: string | null; demo_accounts: { username: string; team: string }[]; auth_required: boolean }
 export type UserRow = {
   id: number; name: string; email: string | null; username: string | null; role: Role; status: 'invited' | 'active' | 'disabled'
   created_at: string | null; last_login_at: string | null; you: boolean

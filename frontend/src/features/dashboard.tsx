@@ -38,7 +38,7 @@ export function DashboardPage() {
         <Stat label="QC first pass" value={d.qc_first_pass != null ? `${d.qc_first_pass}%` : '—'} tone={d.qc_first_pass != null && d.qc_first_pass < 90 ? 'warning' : 'success'} hint="Last 30 days" />
       </div>
 
-      <section className="rounded-xl border bg-card p-5 shadow-xs">
+      <section className="rounded-xl border bg-card p-5 shadow-xs transition-shadow duration-150 hover:shadow-md">
         <div className="mb-4 flex items-baseline justify-between gap-3">
           <h2 className="text-base font-semibold">Pipeline</h2>
           <Link to="/board" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">Open floor board<ChevronRight className="size-4" /></Link>
@@ -61,7 +61,7 @@ export function DashboardPage() {
       </section>
 
       <div className="grid gap-4 xl:grid-cols-5">
-        <section className="rounded-xl border bg-card shadow-xs xl:col-span-3">
+        <section className="rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md xl:col-span-3">
           <header className="border-b px-5 py-3"><h2 className="text-base font-semibold">Lots in and out</h2><p className="text-xs text-muted-foreground">Registered vs dispatched, last 7 days</p></header>
           <div className="h-64 px-2 py-4">
             <ResponsiveContainer>
@@ -77,7 +77,7 @@ export function DashboardPage() {
             </ResponsiveContainer>
           </div>
         </section>
-        <section className="rounded-xl border bg-card shadow-xs xl:col-span-2">
+        <section className="rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md xl:col-span-2">
           <header className="flex items-baseline justify-between border-b px-5 py-3">
             <h2 className="text-base font-semibold">Most late</h2>
             <Link to="/report" className="text-sm text-muted-foreground hover:text-foreground">Late report</Link>
@@ -98,7 +98,7 @@ export function DashboardPage() {
         </section>
       </div>
 
-      <section className="rounded-xl border bg-card shadow-xs">
+      <section className="rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md">
         <header className="flex items-baseline justify-between border-b px-5 py-3">
           <h2 className="text-base font-semibold">Live activity</h2>
           <Link to="/audit" className="text-sm text-muted-foreground hover:text-foreground">Audit trail</Link>

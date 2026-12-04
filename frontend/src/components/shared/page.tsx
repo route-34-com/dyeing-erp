@@ -33,7 +33,7 @@ export function Section({ title, aside, children, className, padded = false }: {
   padded?: boolean
 }) {
   return (
-    <Card className={cn('min-w-0 gap-0 overflow-hidden py-0', className)}>
+    <Card className={cn('min-w-0 gap-0 overflow-hidden py-0 shadow-xs transition-shadow duration-150 hover:shadow-md', className)}>
       {title && (
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b py-3">
           <CardTitle className="text-sm font-semibold">{title}</CardTitle>

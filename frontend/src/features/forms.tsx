@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import { useStages } from '@/lib/hooks'
 import type { Field, OpenLot } from '@/lib/types'
+import { Spinner } from '@/components/ui/spinner'
 
 function FieldInput({ field, value, onChange }: { field: Field; value: string; onChange: (v: string) => void }) {
   const id = `f-${field.key}`
@@ -69,6 +70,7 @@ export function DoneDialog({ lot, onClose }: { lot: OpenLot; onClose: () => void
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
             <Button type="submit" size="lg" disabled={done.isPending}
               variant={values.result === 'Fail' ? 'destructive' : 'default'}>
+              {done.isPending && <Spinner />}
               {values.result === 'Fail' ? 'Fail · send back to Dyeing' : 'Done · send on'}
             </Button>
           </DialogFooter>
@@ -110,7 +112,7 @@ export function NewLotDialog({ onClose }: { onClose: () => void }) {
           <p className="text-xs text-muted-foreground">Lot number is given automatically.</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" size="lg" disabled={save.isPending}>Register lot</Button>
+            <Button type="submit" size="lg" disabled={save.isPending}>{save.isPending && <Spinner />}Register lot</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -143,7 +145,7 @@ export function MoveDialog({ lot, to, toName, fromName, onClose }: { lot: OpenLo
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" size="lg" disabled={move.isPending}>Move lot</Button>
+            <Button type="submit" size="lg" disabled={move.isPending}>{move.isPending && <Spinner />}Move lot</Button>
           </DialogFooter>
         </form>
       </DialogContent>

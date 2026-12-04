@@ -1,6 +1,6 @@
 import { DndContext, type DragEndEvent, DragOverlay, type DragStartEvent } from '@dnd-kit/core'
 import { useQuery } from '@tanstack/react-query'
-import { Columns3, List, X } from 'lucide-react'
+import { Columns3, Download, List, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -16,6 +16,7 @@ import { BoardFilters, type BoardFilter, NO_FILTER, passes } from '@/features/bo
 import { MoveDialog } from '@/features/forms'
 import { LatePill, LotCard, RedyePill, StatePill, Swatch } from '@/features/lot-card'
 import { api } from '@/lib/api'
+import { downloadCsv } from '@/lib/csv'
 import { timeText, useStages } from '@/lib/hooks'
 import type { Board, OpenLot, Stage } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -49,14 +50,19 @@ export function BoardPage() {
 
   return (
     <Page title="Floor board" description="Where every lot is right now. Updates every 10 seconds."
-      actions={
+      actions={<>
+        <Button variant="outline" disabled={!data} onClick={() => downloadCsv('lots-on-floor', [
+          ['Lot', 'Party', 'Fabric', 'Colour', 'Grey kg', 'Stage', 'Status', 'Hours at stage', 'Target hours', 'Late', 'Re-dyes', 'Due'],
+          ...shown.map((l) => [l.lot_no, l.party, l.fabric, l.colour, l.grey_kg, st?.stages.find((s) => s.key === l.stage)?.name,
+            l.started_at ? 'In progress' : 'Waiting', l.hours, l.target_hours, l.late ? 'Yes' : 'No', l.redyes, l.due_date ?? '']),
+        ])}><Download />Export CSV</Button>
         <Tabs value={view} onValueChange={(v) => setView(v as View)}>
           <TabsList>
             <TabsTrigger value="board"><Columns3 />Board</TabsTrigger>
             <TabsTrigger value="list"><List />List</TabsTrigger>
           </TabsList>
         </Tabs>
-      }>
+      </>}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Lots on the floor" value={data ? lots.length : '–'} active={focus === null && !!data} onClick={() => setFocus(null)} />
         <Stat label="Past target time" value={data ? late : '–'} tone={late ? 'danger' : 'default'} active={focus === 'late'} onClick={() => pick('late')} />
@@ -157,7 +163,7 @@ function LotList({ stages, lots, loading }: { stages: Stage[]; lots: OpenLot[]; 
   const order = (l: OpenLot) => stages.find((s) => s.key === l.stage)?.position ?? 99
   const rows = [...lots].sort((a, b) => Number(b.late) - Number(a.late) || order(a) - order(b) || b.hours / b.target_hours - a.hours / a.target_hours)
   return (
-    <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+    <div className="overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50 hover:bg-muted/50">

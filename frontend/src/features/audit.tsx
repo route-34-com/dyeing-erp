@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Search, X } from 'lucide-react'
+import { Download, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -8,9 +8,10 @@ import { Page } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { api } from '@/lib/api'
+import { api, qs } from '@/lib/api'
 import type { AuditEntry, UserRow } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { Spinner } from '@/components/ui/spinner'
 
 const ACTIONS: Record<string, string> = {
   'auth.login': 'signed in', 'auth.login_failed': 'failed to sign in', 'auth.logout': 'signed out',
@@ -75,8 +76,9 @@ export function AuditPage() {
   const entries = list.data?.pages.flatMap((p) => p.entries) ?? []
   const active = Object.values(filter).some(Boolean)
   return (
-    <Page title="Audit Trail" description="Every sign-in, change and lot movement, with who did it, when, the values and where from.">
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 shadow-xs">
+    <Page title="Audit Trail" description="Every sign-in, change and lot movement, with who did it, when, the values and where from."
+      actions={<Button variant="outline" nativeButton={false} render={<a href={`/api/audit/export${qs(filter)}`} download />}><Download />Export CSV</Button>}>
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 shadow-xs transition-shadow duration-150 hover:shadow-md">
         <label className="grid min-w-56 flex-1 gap-1 text-xs font-medium text-muted-foreground">Search
           <span className="relative"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
             <Input className="h-10 pl-8" placeholder="Lot no., person, value…" value={filter.q} onChange={(e) => set('q')(e.target.value)} /></span>
@@ -89,7 +91,7 @@ export function AuditPage() {
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">To<Input type="date" className="h-10 w-40" value={filter.to} onChange={(e) => set('to')(e.target.value)} /></label>
         {active && <Button variant="ghost" className="h-10" onClick={() => setFilter({ q: '', person: '', group: '', from: '', to: '' })}><X />Clear</Button>}
       </div>
-      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -106,7 +108,7 @@ export function AuditPage() {
                   <TableCell className="whitespace-normal">
                     <span className={cn('mr-2 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium', TONE[kind] ?? 'bg-muted')}>{e.action}</span>
                     <b className="font-medium">{e.person_name || 'Someone'}</b> {actionText(e)}{' '}
-                    {e.entity === 'lot' && e.entity_id ? <Link to={`/lots/${e.entity_id}`} className="font-semibold hover:underline">{e.label}</Link> : <b className="font-medium">{e.label}</b>}
+                    {e.entity === 'lot' && e.entity_id ? <Link to={`/lots/${e.entity_id}`} className="font-semibold hover:underline">{e.label}</Link> : e.label !== e.person_name && <b className="font-medium">{e.label}</b>}
                   </TableCell>
                   <TableCell className="whitespace-normal"><Details details={e.details} /></TableCell>
                   <TableCell className="pr-4 text-right text-xs text-muted-foreground tabular-nums">{e.ip || '—'}</TableCell>
@@ -117,7 +119,7 @@ export function AuditPage() {
           </TableBody>
         </Table>
       </div>
-      {list.hasNextPage && <Button variant="outline" className="justify-self-center" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>Load older entries</Button>}
+      {list.hasNextPage && <Button variant="outline" className="justify-self-center" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>{list.isFetchingNextPage && <Spinner />}Load older entries</Button>}
     </Page>
   )
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, KeyRound, MailPlus, MoreHorizontal, Pencil, Power, Send, Trash2, UserPlus } from 'lucide-react'
+import { Copy, Download, KeyRound, MailPlus, MoreHorizontal, Pencil, Power, Send, Trash2, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -15,9 +15,11 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { AccessList } from '@/features/auth-links'
 import { api } from '@/lib/api'
+import { downloadCsv } from '@/lib/csv'
 import { timeText } from '@/lib/hooks'
 import type { LinkResult, RoleInfo, UserRow } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { Spinner } from '@/components/ui/spinner'
 
 const STATUS: Record<UserRow['status'], [string, string]> = {
   active: ['Active', 'bg-success/10 text-success'], invited: ['Invited', 'bg-warning/15 text-warning-foreground'],
@@ -57,14 +59,20 @@ export function UsersPage() {
   const count = (s: UserRow['status']) => users?.filter((u) => u.status === s).length ?? 0
   return (
     <Page title="Users & Access" description="Invite people by email, choose their team, and see what each team can do."
-      actions={<Button size="lg" onClick={() => setInviting(true)}><UserPlus />Invite person</Button>}>
+      actions={<>
+        <Button size="lg" variant="outline" disabled={!users} onClick={() => downloadCsv('users', [
+          ['Name', 'Email', 'Username', 'Team', 'Status', 'Last signed in'],
+          ...(users ?? []).map((u) => [u.name, u.email, u.status === 'invited' ? '' : u.username, teamName(u.role), STATUS[u.status][0], u.last_login_at ?? 'Never']),
+        ])}><Download />Export CSV</Button>
+        <Button size="lg" onClick={() => setInviting(true)}><UserPlus />Invite person</Button>
+      </>}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="People" value={users?.length ?? '–'} />
         <Stat label="Active" value={count('active')} tone="success" />
         <Stat label="Waiting to join" value={count('invited')} tone={count('invited') ? 'warning' : 'default'} />
         <Stat label="Switched off" value={count('disabled')} />
       </div>
-      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -102,7 +110,7 @@ export function UsersPage() {
           </TableBody>
         </Table>
       </div>
-      <section className="rounded-xl border bg-card p-5 shadow-xs">
+      <section className="rounded-xl border bg-card p-5 shadow-xs transition-shadow duration-150 hover:shadow-md">
         <h2 className="text-base font-semibold">What each team can do</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {roles?.map((r) => <AccessList key={r.key} team={r.name} lines={r.access} />)}
@@ -153,7 +161,7 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: (r: Li
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="invite" disabled={invite.isPending || !form.email || !form.role}><MailPlus />Send invitation</Button>
+          <Button type="submit" form="invite" disabled={invite.isPending || !form.email || !form.role}>{invite.isPending ? <Spinner /> : <MailPlus />}Send invitation</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -184,7 +192,7 @@ function EditDialog({ user, onClose }: { user: UserRow; onClose: () => void }) {
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="edit" disabled={save.isPending}>Save</Button>
+          <Button type="submit" form="edit" disabled={save.isPending}>{save.isPending && <Spinner />}Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

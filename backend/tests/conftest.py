@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 os.environ["DB_SCHEMA"] = "dye_test"
+os.environ["AUTH_REQUIRED"] = "true"
 for key in ("SMTP_HOST", "SMTP_FROM", "SMTP_USER", "SMTP_PASSWORD", "APP_URL", "ADMIN_EMAIL", "ADMIN_PASSWORD"):
     os.environ[key] = ""
 LITE = not os.environ.get("DATABASE_URL", "").startswith("postgres")

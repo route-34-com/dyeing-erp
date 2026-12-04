@@ -18,6 +18,7 @@ import { hoursText, timeText, useStages } from '@/lib/hooks'
 import { useMe } from '@/lib/me'
 import type { OpenLot, Role, Todo } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { Spinner } from '@/components/ui/spinner'
 
 type Col = 'waiting' | 'in_progress' | 'done'
 type Focus = Col | 'late' | null
@@ -73,7 +74,7 @@ export function MyWorkPage() {
           <div key={lot.id} className={cn('transition', fade(lot))}>
             <Draggable id={String(lot.id)}><LotCard lot={lot}>
               <div className="mt-1 grid grid-cols-2 gap-2">
-                <Button size="lg" variant="outline" className="h-11 text-base" disabled={start.isPending} onClick={() => start.mutate(lot)}><Play />Start</Button>
+                <Button size="lg" variant="outline" className="h-11 text-base" disabled={start.isPending} onClick={() => start.mutate(lot)}>{start.isPending && start.variables?.id === lot.id ? <Spinner /> : <Play />}Start</Button>
                 <Button size="lg" className="h-11 text-base" onClick={() => setDoing(lot)}><CheckCircle2 />Done</Button>
               </div>
             </LotCard></Draggable>

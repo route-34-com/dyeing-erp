@@ -53,7 +53,7 @@ export function LotPage() {
         ))}
       </dl>
 
-      <ol className="flex overflow-x-auto rounded-xl border bg-card p-4 shadow-xs">
+      <ol className="flex overflow-x-auto rounded-xl border bg-card p-4 shadow-xs transition-shadow duration-150 hover:shadow-md">
         {st.stages.map((s, i) => {
           const state = finished || i < current ? 'done' : i === current ? 'now' : 'next'
           const Icon = ROLE_ICON[s.role]
@@ -75,7 +75,7 @@ export function LotPage() {
         })}
       </ol>
 
-      <section className="rounded-xl border bg-card shadow-xs">
+      <section className="rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md">
         <header className="border-b px-5 py-3"><h2 className="text-sm font-semibold">Timeline</h2></header>
         <ol className="relative px-5 py-2">
           {lot.steps.map((s, i) => {

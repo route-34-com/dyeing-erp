@@ -101,3 +101,14 @@ def test_dashboard_end_to_end(login):
     assert len(d["throughput"]) == 7 and d["throughput"][-1]["in"] == 1 and d["throughput"][-1]["out"] == 1
     assert d["dispatched_today"] == 1 and d["lead_time_hours"] is not None
     assert d["qc_first_pass"] == 100
+
+
+def test_audit_csv_export(login):
+    s, m = login("stores"), login("manager")
+    s.post("/api/lots", json=LOT)
+    r = m.get("/api/audit/export", params={"group": "lot"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert "attachment" in r.headers["content-disposition"]
+    lines = r.text.strip().splitlines()
+    assert lines[0] == "When (IST),Person,Action,Record,Details,IP" and "lot.create" in lines[1] and "L-1001" in lines[1]
+    assert login("lab").get("/api/audit/export").status_code == 403

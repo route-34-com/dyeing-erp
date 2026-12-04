@@ -11,13 +11,14 @@ import { AuthShell } from '@/features/pick'
 import { api } from '@/lib/api'
 import { homeFor } from '@/lib/me'
 import type { Me } from '@/lib/types'
+import { Loading, Spinner } from '@/components/ui/spinner'
 
 const tokenFromHash = () => new URLSearchParams(window.location.hash.slice(1)).get('t') ?? ''
 
 /** Lists what a team may do, so a new person knows their access before they join. */
 export function AccessList({ team, lines }: { team: string; lines: string[] }) {
   return (
-    <div className="rounded-xl border bg-muted/40 px-4 py-3">
+    <div className="rounded-xl border bg-muted/40 px-4 py-3 transition duration-150 hover:-translate-y-0.5 hover:shadow-md">
       <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4" />What you can do as {team}</p>
       <ul className="mt-2 grid gap-1.5 text-sm">
         {lines.map((l) => (
@@ -70,7 +71,7 @@ export function InvitePage() {
   const mismatch = again.length > 0 && again !== password
   return (
     <AuthShell>
-      {!token || isError ? <Expired /> : isLoading || !data ? null : (
+      {!token || isError ? <Expired /> : isLoading || !data ? <Loading /> : (
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!mismatch) join.mutate() }}>
           <div className="text-center">
             <h1 className="text-2xl font-semibold tracking-tight">Welcome{data.name ? `, ${data.name}` : ''}</h1>
@@ -92,7 +93,7 @@ export function InvitePage() {
             <Input id="p2" className="h-11" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={mismatch} />
             {mismatch && <p className="text-xs text-destructive">The two passwords don't match.</p>}
           </div>
-          <Button type="submit" className="h-11 text-base" disabled={join.isPending || !username || password.length < 8 || again !== password}>Activate my account</Button>
+          <Button type="submit" className="h-11 text-base" disabled={join.isPending || !username || password.length < 8 || again !== password}>{join.isPending && <Spinner />}Activate my account</Button>
         </form>
       )}
     </AuthShell>
@@ -134,7 +135,7 @@ export function ResetPage() {
             <Input id="np2" className="h-11" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={mismatch} />
             {mismatch && <p className="text-xs text-destructive">The two passwords don't match.</p>}
           </div>
-          <Button type="submit" className="h-11 text-base" disabled={reset.isPending || password.length < 8 || again !== password}>Save new password</Button>
+          <Button type="submit" className="h-11 text-base" disabled={reset.isPending || password.length < 8 || again !== password}>{reset.isPending && <Spinner />}Save new password</Button>
         </form>
       )}
     </AuthShell>

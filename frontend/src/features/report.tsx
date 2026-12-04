@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { AlertTriangle, Download, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -8,14 +8,16 @@ import { Page } from '@/components/shared/page'
 import { Stat } from '@/components/shared/stat'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
+import { downloadCsv } from '@/lib/csv'
 import { hoursText, timeText } from '@/lib/hooks'
 import type { Report } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 function Panel({ title, sub, children, className }: { title: string; sub?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn('min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs', className)}>
+    <section className={cn('min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md', className)}>
       <header className="border-b px-5 py-3"><h2 className="text-sm font-semibold">{title}</h2>{sub && <p className="text-xs text-muted-foreground">{sub}</p>}</header>
       {children}
     </section>
@@ -34,9 +36,19 @@ export function ReportPage() {
   const chart = stages.map((s) => ({ name: SHORT[s.key] ?? s.name, avg: s.avg_hours ?? 0, target: s.target_hours }))
   return (
     <Page title="Late report" description="Time counts from when a lot reaches a stage until that team presses Done."
-      actions={<Tabs value={days} onValueChange={(v) => setDays(String(v))}>
+      actions={<>
+        <Button variant="outline" disabled={!data} onClick={() => data && downloadCsv(`late-report-${days}d`, [
+          ['By stage'], ['Stage', 'Target hours', 'Done', 'Average hours', 'Finished late', 'Open now', 'Late now'],
+          ...data.by_stage.map((s) => [s.name, s.target_hours, s.done, s.avg_hours, s.late, s.open_now, s.late_now]),
+          [], ['Late lots'], ['Lot', 'Party', 'Stage', 'Hours', 'Target hours', 'Started', 'Finished'],
+          ...data.late_steps.map((s) => [s.lot_no, s.party, s.stage_name, s.hours, s.target_hours, s.started_at, s.finished_at]),
+          [], ['Re-dyes'], ['Lot', 'Party', 'Colour', 'Reason', 'Failed at'],
+          ...data.redyes.map((r) => [r.lot_no, r.party, r.colour, r.reason, r.finished_at]),
+        ])}><Download />Export CSV</Button>
+        <Tabs value={days} onValueChange={(v) => setDays(String(v))}>
           <TabsList><TabsTrigger value="1">Today</TabsTrigger><TabsTrigger value="7">7 days</TabsTrigger><TabsTrigger value="30">30 days</TabsTrigger></TabsList>
-        </Tabs>}>
+        </Tabs>
+      </>}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Stages finished" value={done} />
         <Stat label="Finished late" value={late} tone={late ? 'danger' : 'default'} hint={done ? `${Math.round((late / done) * 100)}%` : undefined} />

@@ -45,3 +45,14 @@ def test_session_is_signed_jwt_and_revocable(login):
     with get_engine().connect() as conn, conn.begin():
         run(conn, "UPDATE people SET session_version = session_version + 1 WHERE username = 'qc'")
     assert c2.get("/api/me").status_code == 401
+
+
+def test_open_sign_in_when_auth_is_off(anon, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "auth_required", False)
+    assert anon.get("/api/meta").json()["auth_required"] is False
+    assert anon.post("/api/login", json={"username": "anything at all", "password": ""}).status_code == 200
+    assert anon.get("/api/me").json()["role"] == "manager"
+    assert anon.post("/api/login", json={"username": "dyeing", "password": "x"}).status_code == 200
+    assert anon.get("/api/me").json()["role"] == "dyeing"
