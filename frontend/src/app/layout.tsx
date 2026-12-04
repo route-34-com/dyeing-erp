@@ -18,39 +18,48 @@ type Item = { to: string; label: string; icon: LucideIcon; count?: number; late?
 
 const CARD_PAGES = [/^\/board/, /^\/my/, /^\/people\//]
 
-/** Card pages (board, team lists) scale with the window; other pages keep LoomArc's fixed size. */
-function useCardZoom(pathname: string) {
+/**
+ * Card pages (board, team lists) scale with the window by shrinking the root font size, which drag-and-drop measures
+ * correctly (CSS zoom broke it). Returns the factor so fixed chrome (sidebar, top bar) can stay its normal size.
+ */
+function useCardScale(pathname: string) {
   const card = CARD_PAGES.some((r) => r.test(pathname))
-  const [zoom, setZoom] = useState(1)
+  const [scale, setScale] = useState(1)
   useEffect(() => {
     if (!card) return
     const update = () => {
       const w = window.innerWidth
-      setZoom(w < 1024 ? 1 : Math.min(1, Math.max(13, 0.0047 * w + 6) / 16))
+      setScale(w < 1024 ? 1 : Math.min(1, Math.max(13, 0.0047 * w + 6) / 16))
     }
     update()
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
   }, [card])
-  return card ? zoom : 1
+  const value = card ? scale : 1
+  useEffect(() => {
+    document.documentElement.style.fontSize = value === 1 ? '' : `${16 * value}px`
+    return () => { document.documentElement.style.fontSize = '' }
+  }, [value])
+  return value
 }
 
 export function Layout() {
   const { data: me, isLoading } = useMeQuery()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
-  const zoom = useCardZoom(pathname)
+  const scale = useCardScale(pathname)
+  const keep = scale !== 1 ? { zoom: 1 / scale } : undefined
   const [pinned, setPinnedState] = useState(() => localStorage.getItem('dye.sidebar.pinned') !== 'false')
   const [peek, setPeek] = useState(false)
   const setPinned = (p: boolean) => { localStorage.setItem('dye.sidebar.pinned', String(p)); setPinnedState(p); setPeek(false) }
   const wide = pinned || peek
   if (isLoading) return <Loading className="min-h-svh" />
   if (!me) return <Navigate to="/" replace />
-  if (!can(me, 'board.view')) return <WorkerLayout me={me} zoom={zoom} />
+  if (!can(me, 'board.view')) return <WorkerLayout me={me} keep={keep} />
   return (
-    <div className={cn('min-h-svh lg:grid', pinned ? 'lg:grid-cols-[17.5rem_1fr]' : 'lg:grid-cols-[4.5rem_1fr]')}>
+    <div className={cn('min-h-svh lg:grid', pinned ? 'lg:grid-cols-[280px_1fr]' : 'lg:grid-cols-[72px_1fr]')}>
       <aside className="sticky top-0 z-30 hidden h-screen lg:block" onMouseEnter={() => !pinned && setPeek(true)} onMouseLeave={() => setPeek(false)}>
-        <div className={cn('absolute inset-y-0 left-0 overflow-hidden transition-[width] duration-200', wide ? 'w-[17.5rem]' : 'w-[4.5rem]', peek && 'shadow-2xl')}>
+        <div style={keep} className={cn('absolute inset-y-0 left-0 overflow-hidden transition-[width] duration-200', wide ? 'w-[17.5rem]' : 'w-[4.5rem]', peek && 'shadow-2xl')}>
           <Sidebar me={me} compact={!wide} pinned={pinned} onPin={setPinned} />
         </div>
       </aside>
@@ -65,14 +74,14 @@ export function Layout() {
         </SheetContent>
       </Sheet>
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-        <div className="mx-auto max-w-[1500px]" style={zoom !== 1 ? { zoom } : undefined}><Outlet /></div>
+        <div className="mx-auto max-w-[1500px]"><Outlet /></div>
       </main>
     </div>
   )
 }
 
 /** Team accounts use one screen, so a slim top bar replaces the sidebar and the work gets the full width. */
-function WorkerLayout({ me, zoom }: { me: Me; zoom: number }) {
+function WorkerLayout({ me, keep }: { me: Me; keep?: { zoom: number } }) {
   const signOut = useSignOut()
   const { data: st } = useStages()
   const { data: todo } = useQuery({ queryKey: ['todo', me.role], queryFn: () => api.get<Todo>(`/api/todo/${me.role}`), refetchInterval: 10_000 })
@@ -80,7 +89,7 @@ function WorkerLayout({ me, zoom }: { me: Me; zoom: number }) {
   const team = st?.roles[me.role] ?? me.role
   return (
     <div className="min-h-svh">
-      <header className="sticky top-0 z-20 bg-sidebar text-white">
+      <header style={keep} className="sticky top-0 z-20 bg-sidebar text-white">
         <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-10">
           <NavLink to="/my" className="flex flex-col items-center gap-1" aria-label="My work">
             <EmsworthLogo className="w-28 text-sand sm:w-32" />
@@ -109,7 +118,7 @@ function WorkerLayout({ me, zoom }: { me: Me; zoom: number }) {
         </div>
       </header>
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-        <div className="mx-auto max-w-[1500px]" style={zoom !== 1 ? { zoom } : undefined}><Outlet /></div>
+        <div className="mx-auto max-w-[1500px]"><Outlet /></div>
       </main>
     </div>
   )
