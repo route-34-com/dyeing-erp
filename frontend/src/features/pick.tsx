@@ -25,7 +25,7 @@ export function PickPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const login = useMutation({
-    mutationFn: () => api.post('/api/login', { username, password }),
+    mutationFn: (v: { username: string; password: string }) => api.post('/api/login', v),
     onSuccess: async () => {
       const fresh = await qc.fetchQuery({ queryKey: ['me'], queryFn: () => api.get<Me>('/api/me'), staleTime: 0 })
       navigate(homeFor(fresh), { replace: true })
@@ -37,14 +37,21 @@ export function PickPage() {
   if (isLoading) return <Loading className="min-h-svh" />
   return (
     <AuthShell>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); login.mutate() }}>
+      <form className="grid gap-4" onSubmit={(e) => {
+        e.preventDefault()
+        const f = new FormData(e.currentTarget)
+        const v = { username: String(f.get('username') ?? '').trim(), password: String(f.get('password') ?? '') }
+        if (!v.username) { toast.error('Type your username or email'); return }
+        if (!open && !v.password) { toast.error('Type your password'); return }
+        login.mutate(v)
+      }}>
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
           <p className="mt-1 text-sm text-muted-foreground">Use the username or email and password from your invitation.</p>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="username">Username or email</Label>
-          <Input id="username" className="h-11" autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
+          <Input id="username" name="username" className="h-11" autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between">
@@ -52,14 +59,14 @@ export function PickPage() {
             <button type="button" className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setForgot(true)}>Forgot password?</button>
           </div>
           <div className="relative">
-            <Input id="password" className="h-11 pr-11" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Input id="password" name="password" className="h-11 pr-11" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             <button type="button" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}
               className="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted">
               {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
         </div>
-        <Button type="submit" className="h-11 text-base" disabled={login.isPending || !username || (!open && !password)}>
+        <Button type="submit" className="h-11 text-base" disabled={login.isPending}>
           {login.isPending ? <><Spinner />Signing in…</> : <>Sign in<ArrowRight /></>}
         </Button>
       </form>
@@ -101,10 +108,10 @@ function ForgotDialog({ onClose }: { onClose: () => void }) {
 /** The centred card every signed-out page uses. */
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-svh flex-col items-center bg-background px-4 py-6 sm:px-8">
-      <Brand tone="dark" className="items-center" />
-      <main className="my-auto w-full max-w-[460px] py-6">
-        <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">{children}</div>
+    <div className="flex min-h-svh items-center justify-center bg-background px-4 py-10 sm:px-8">
+      <main className="flex w-full max-w-[460px] flex-col items-center gap-8">
+        <Brand tone="dark" className="scale-110" />
+        <div className="w-full rounded-2xl border bg-card p-6 shadow-sm sm:p-8">{children}</div>
       </main>
     </div>
   )
