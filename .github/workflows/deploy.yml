@@ -61,26 +61,38 @@ jobs:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: ${{ steps.deploy.outputs.url }}
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
+      - name: Check Vercel token
+        id: token
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::VERCEL_TOKEN secret is not set, so this push was tested but not deployed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.token.outputs.ready == 'true'
       - uses: actions/setup-python@v5
+        if: steps.token.outputs.ready == 'true'
         with:
           python-version: "3.12"
       - uses: actions/setup-node@v4
+        if: steps.token.outputs.ready == 'true'
         with:
           node-version: 22
       - name: Install Vercel CLI
+        if: steps.token.outputs.ready == 'true'
         run: npm install --global vercel@latest
       - name: Pull production settings
+        if: steps.token.outputs.ready == 'true'
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
       - name: Migrate production database (when one is set)
+        if: steps.token.outputs.ready == 'true'
         working-directory: backend
         run: |
           set -a; . ../.vercel/.env.production.local; set +a
@@ -89,7 +101,9 @@ jobs:
           pip install -r requirements.txt
           python -m app.cli migrate
       - name: Build
+        if: steps.token.outputs.ready == 'true'
         run: vercel build --prod --token="$VERCEL_TOKEN"
       - name: Deploy
+        if: steps.token.outputs.ready == 'true'
         id: deploy
         run: echo "url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")" >> "$GITHUB_OUTPUT"
