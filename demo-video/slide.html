@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Geist;src:url('file:///Users/harikrishna/Projects/dyeing-erp/frontend/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+*{margin:0;box-sizing:border-box}
+body{width:1920px;height:1080px;font-family:Geist,sans-serif;color:#fff;background:#1b1c4a;position:relative;overflow:hidden}
+.weave{position:absolute;inset:0;opacity:.06;background-image:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 8px),repeating-linear-gradient(90deg,#fff 0 1px,transparent 1px 8px)}
+.wrap{position:absolute;inset:0;padding:120px 150px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:18px;font-size:40px;font-weight:600;letter-spacing:-.5px}
+.brand svg{width:48px;height:48px}
+h1{margin-top:70px;font-size:76px;line-height:1.08;font-weight:600;letter-spacing:-2px;max-width:1300px}
+ul{margin-top:56px;list-style:none;display:grid;gap:26px}
+li{display:flex;gap:22px;align-items:center;font-size:36px;line-height:1.3;color:rgb(255 255 255/.86)}
+li b{color:#fff;font-weight:600}
+li span.n{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;font-weight:600;transform:translateY(0)}
+.chips{margin-top:auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:12px;padding:12px 22px;border-radius:999px;border:1px solid rgb(255 255 255/.18);background:rgb(255 255 255/.06);font-size:24px}
+.dot{width:14px;height:14px;border-radius:50%}
+.arrow{color:rgb(255 255 255/.4);font-size:24px}
+</style></head><body><div class="weave"></div><div class="wrap">
+<div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/></svg>Dye House</div>
+<h1>A simple work-flow ERP for a fabric dyeing unit</h1>
+<ul>
+<li><span class="n" style="background:#f59e0b">1</span><span>Each team signs in and sees <b>only its own work list.</b></span></li>
+<li><span class="n" style="background:#7c3aed">2</span><span>Press <b>Start</b>, then <b>Done</b> — the lot moves to the next team by itself.</span></li>
+<li><span class="n" style="background:#4f46e5">3</span><span>The manager sees <b>every lot on one board</b>, what is running late, and why.</span></li>
+<li><span class="n" style="background:#0d9488">4</span><span>Drag and drop, filters and a late report — on a laptop or a phone.</span></li>
+</ul>
+<div class="chips">
+<span class="chip"><span class="dot" style="background:#f59e0b"></span>Grey inward</span><span class="arrow">→</span>
+<span class="chip"><span class="dot" style="background:#7c3aed"></span>Lab</span><span class="arrow">→</span>
+<span class="chip"><span class="dot" style="background:#4f46e5"></span>Dyeing</span><span class="arrow">→</span>
+<span class="chip"><span class="dot" style="background:#0d9488"></span>Finishing</span><span class="arrow">→</span>
+<span class="chip"><span class="dot" style="background:#e11d48"></span>Quality check</span><span class="arrow">→</span>
+<span class="chip"><span class="dot" style="background:#0284c7"></span>Dispatch</span>
+</div></div></body></html>

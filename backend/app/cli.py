@@ -1,0 +1,100 @@
+"""Local-only commands: `python -m app.cli seed` (example people + lots) and `python -m app.cli erase`."""
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+
+from app.core.database import get_engine, write_transaction
+from app.db.migrate import migrate
+from app.db.rows import run, scalar
+
+# One account per role for now (real names come later).
+PEOPLE = [("Stores", "stores"), ("Lab", "lab"), ("Dyeing", "dyeing"), ("Finishing", "finishing"),
+          ("Quality check", "qc"), ("Dispatch", "dispatch"), ("Manager", "manager")]
+WHO = {"inward": "Stores", "lab": "Lab", "dyeing": "Dyeing", "finishing": "Finishing", "qc": "Quality check",
+       "dispatch": "Dispatch"}
+DATA = {
+    "inward": lambda kg: {"weighed_kg": str(kg - 2), "rolls": "12", "rack": "R-3"},
+    "lab": lambda kg: {"recipe_no": "RC-214", "shade": "Matched first time", "dyes": "Reactive blue 3.2%, salt 60 g/l"},
+    "dyeing": lambda kg: {"machine": "Soft-flow 1", "program": "60°C reactive"},
+    "finishing": lambda kg: {"process": "Stenter + Compactor", "finished_m": str(int(kg * 4.1))},
+    "qc": lambda kg: {"result": "Pass"},
+    "dispatch": lambda kg: {"dc_no": "DC-881", "packed_kg": str(kg - 6), "vehicle": "TN 34 AB 1123"},
+}
+ORDER = ["inward", "lab", "dyeing", "finishing", "qc", "dispatch"]
+
+# lot no, party, fabric, colour, kg, how far it got, hours ago it came in, and per-stage (wait, work) hours.
+# "slow" stretches a stage past its target so the manager sees late flags.
+LOTS = [
+    ("L-1001", "Velan Textiles", "Cotton poplin 60s", "Navy", 420, "done", 70, {}),
+    ("L-1002", "Kaveri Fabrics", "Cotton terry 450 GSM", "Ivory", 380, "done", 60, {"dyeing": (1, 14)}),
+    ("L-1003", "Sri Ganesh Knits", "Single jersey 160 GSM", "Maroon", 260, "redye", 50, {}),
+    ("L-1004", "Own production", "Cotton terry 500 GSM", "Teal", 510, "dispatch", 24, {}),
+    ("L-1005", "Velan Textiles", "Cotton twill", "Black", 300, "qc", 26, {"lab": (2, 7)}),
+    ("L-1006", "Kaveri Fabrics", "Cotton poplin 60s", "Sky blue", 240, "finishing", 20, {}),
+    ("L-1007", "Own production", "Cotton terry 450 GSM", "Sand", 460, "dyeing", 13, {}),
+    ("L-1008", "Sri Ganesh Knits", "Single jersey 160 GSM", "Bottle green", 200, "dyeing*", 9, {}),
+    ("L-1009", "Velan Textiles", "Cotton twill", "Peach", 350, "lab", 12, {}),
+    ("L-1010", "Kaveri Fabrics", "Polyester-cotton 65/35", "Grey melange", 280, "lab*", 3, {}),
+    ("L-1011", "Own production", "Cotton terry 600 GSM", "White", 520, "inward", 1, {}),
+    ("L-1012", "Sri Ganesh Knits", "Single jersey 180 GSM", "Navy", 230, "inward", 5, {}),
+]
+NORMAL = {"inward": (0.5, 1), "lab": (1, 3.5), "dyeing": (1.5, 7), "finishing": (1, 4), "qc": (0.5, 1.5),
+          "dispatch": (0.5, 2)}
+
+
+def seed() -> None:
+    migrate(get_engine())
+    with write_transaction() as conn:
+        if scalar(conn, "SELECT COUNT(*) FROM people"):
+            print("Already has data. Run `python -m app.cli erase` first.")
+            return
+        ids = {}
+        for name, role in PEOPLE:
+            ids[name] = scalar(conn, "INSERT INTO people (name, role) VALUES (?, ?) RETURNING id", (name, role))
+        now = datetime.now(timezone.utc)
+        for lot_no, party, fabric, colour, kg, upto, ago, slow in LOTS:
+            t = now - timedelta(hours=ago)
+            lot_id = scalar(conn, "INSERT INTO lots (lot_no, party, fabric, colour, grey_kg, rolls, due_date, created_at) "
+                                  "VALUES (?, ?, ?, ?, ?, 12, ?, ?) RETURNING id",
+                            (lot_no, party, fabric, colour, kg, (t + timedelta(days=3)).date(), t))
+            redye = upto == "redye"
+            started_open = upto.endswith("*")
+            stop = upto.rstrip("*")
+            path = ORDER if stop in ("done", "redye") else ORDER[:ORDER.index(stop) + 1]
+            if redye:  # dyed, failed QC, back in dyeing now
+                path = ["inward", "lab", "dyeing", "finishing", "qc", "dyeing"]
+            for i, stage in enumerate(path):
+                last = i == len(path) - 1 and stop != "done"
+                wait, work = slow.get(stage, NORMAL[stage])
+                entered = t
+                started = entered + timedelta(hours=wait)
+                finished = started + timedelta(hours=work)
+                person = ids[WHO[stage]]
+                if last:
+                    begun = started_open or redye or stop in ("qc", "finishing")
+                    run(conn, "INSERT INTO steps (lot_id, stage, entered_at, started_at, started_by) VALUES (?, ?, ?, ?, ?)",
+                        (lot_id, stage, entered, started if begun and started < now else None, person if begun else None))
+                    run(conn, "UPDATE lots SET stage = ? WHERE id = ?", (stage, lot_id))
+                    break
+                fail = redye and stage == "qc"
+                data = {"result": "Fail", "reason": "Shade lighter than approved lab dip"} if fail else DATA[stage](kg)
+                run(conn, "INSERT INTO steps (lot_id, stage, entered_at, started_at, started_by, finished_at, finished_by, "
+                          "result, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)",
+                    (lot_id, stage, entered, started, person, finished, person,
+                     "fail" if fail else ("pass" if stage == "qc" else "done"), json.dumps(data)))
+                t = finished
+            if redye:
+                run(conn, "UPDATE lots SET redyes = 1 WHERE id = ?", (lot_id,))
+            if stop == "done":
+                run(conn, "UPDATE lots SET stage = NULL, closed_at = ? WHERE id = ?", (t, lot_id))
+    print("Example people and 12 lots added.")
+
+
+def erase() -> None:
+    with write_transaction() as conn:
+        run(conn, "TRUNCATE steps, lots, people RESTART IDENTITY CASCADE")
+    print("All people and lots removed.")
+
+
+if __name__ == "__main__":
+    {"seed": seed, "erase": erase}[sys.argv[1]]()

@@ -1,0 +1,121 @@
+import { useQuery } from '@tanstack/react-query'
+import { AlertTriangle, CheckCircle2, Hourglass, RotateCcw } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+
+import { Stat } from '@/components/shared/stat'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { api } from '@/lib/api'
+import { hoursText, timeText } from '@/lib/hooks'
+import type { Report } from '@/lib/types'
+import { cn } from '@/lib/utils'
+
+function Panel({ title, sub, children, className }: { title: string; sub?: string; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={cn('min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs', className)}>
+      <header className="border-b px-5 py-3.5"><h2 className="text-sm font-semibold">{title}</h2>{sub && <p className="text-xs text-muted-foreground">{sub}</p>}</header>
+      {children}
+    </section>
+  )
+}
+
+/** Which stage is slow, which lots ran late, and which needed a re-dye. */
+export function ReportPage() {
+  const [days, setDays] = useState('7')
+  const { data } = useQuery({ queryKey: ['report', days], queryFn: () => api.get<Report>('/api/report', { days }) })
+  const stages = data?.by_stage ?? []
+  const done = stages.reduce((a, s) => a + s.done, 0)
+  const late = stages.reduce((a, s) => a + s.late, 0)
+  const lateNow = stages.reduce((a, s) => a + s.late_now, 0)
+  const SHORT: Record<string, string> = { inward: 'Inward', lab: 'Lab', dyeing: 'Dyeing', finishing: 'Finishing', qc: 'QC', dispatch: 'Dispatch' }
+  const chart = stages.map((s) => ({ name: SHORT[s.key] ?? s.name, avg: s.avg_hours ?? 0, target: s.target_hours }))
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Late report</h1>
+          <p className="text-sm text-muted-foreground">Time counts from when a lot reaches a stage until that team presses Done.</p>
+        </div>
+        <Tabs value={days} onValueChange={(v) => setDays(String(v))}>
+          <TabsList><TabsTrigger value="1">Today</TabsTrigger><TabsTrigger value="7">7 days</TabsTrigger><TabsTrigger value="30">30 days</TabsTrigger></TabsList>
+        </Tabs>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat icon={CheckCircle2} label="Stages finished" value={done} tone="emerald" />
+        <Stat icon={Hourglass} label="Finished late" value={late} tone={late ? 'rose' : 'slate'} hint={done ? `${Math.round((late / done) * 100)}%` : undefined} />
+        <Stat icon={AlertTriangle} label="Late right now" value={lateNow} tone={lateNow ? 'rose' : 'slate'} />
+        <Stat icon={RotateCcw} label="Re-dyes" value={data?.redyes.length ?? 0} tone={data?.redyes.length ? 'orange' : 'slate'} />
+      </div>
+      <div className="grid gap-4 xl:grid-cols-5">
+        <Panel title="Average time vs target" sub="Hours per stage" className="xl:col-span-2">
+          <div className="h-72 px-2 py-4">
+            <ResponsiveContainer>
+              <BarChart data={chart} margin={{ left: -18, right: 8 }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} interval={0} />
+                <YAxis tickLine={false} axisLine={false} fontSize={11} />
+                <Tooltip cursor={{ fill: 'var(--muted)' }} formatter={(v, n) => [`${v} h`, n === 'avg' ? 'Average' : 'Target']}
+                  contentStyle={{ borderRadius: 10, border: '1px solid var(--border)', fontSize: 12 }} />
+                <Bar dataKey="target" fill="var(--muted-foreground)" fillOpacity={0.18} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="avg" radius={[4, 4, 0, 0]}>
+                  {chart.map((c) => <Cell key={c.name} fill={c.avg > c.target ? 'var(--destructive)' : 'var(--primary)'} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+        <Panel title="By stage" className="xl:col-span-3">
+          <Table>
+            <TableHeader><TableRow>
+              <TableHead className="pl-5">Stage</TableHead><TableHead className="text-right">Done</TableHead>
+              <TableHead className="text-right">Average</TableHead><TableHead className="text-right">Late</TableHead>
+              <TableHead className="pr-5 text-right">Late now</TableHead>
+            </TableRow></TableHeader>
+            <TableBody>
+              {stages.map((s) => (
+                <TableRow key={s.key}>
+                  <TableCell className="pl-5"><div className="font-medium">{s.name}</div><div className="text-xs text-muted-foreground">target {s.target_hours} h</div></TableCell>
+                  <TableCell className="text-right tabular-nums">{s.done}</TableCell>
+                  <TableCell className={cn('text-right tabular-nums', s.avg_hours != null && s.avg_hours > s.target_hours && 'font-medium text-destructive')}>{s.avg_hours != null ? hoursText(s.avg_hours) : '—'}</TableCell>
+                  <TableCell className={cn('text-right tabular-nums', s.late > 0 && 'font-semibold text-destructive')}>{s.late}</TableCell>
+                  <TableCell className="pr-5 text-right tabular-nums"><span className={cn(s.late_now > 0 && 'font-semibold text-destructive')}>{s.late_now}</span><span className="text-muted-foreground"> / {s.open_now}</span></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Panel>
+        <Panel title="Late lots" sub="Newest first" className="xl:col-span-3">
+          <ul className="divide-y">
+            {data?.late_steps.map((s, i) => (
+              <li key={i} className="flex items-center gap-3 px-5 py-3 text-sm">
+                <AlertTriangle className="size-4 shrink-0 text-destructive" />
+                <span className="min-w-0 flex-1">
+                  <Link className="font-medium hover:underline" to={`/lots/${s.lot_id}`}>{s.lot_no}</Link> <span className="text-muted-foreground">· {s.stage_name} · {s.party}</span>
+                  <span className="block text-xs text-muted-foreground">{s.finished_at ? `Done ${timeText(s.finished_at)}` : s.started_at ? 'In progress now' : 'Not started yet'}</span>
+                </span>
+                <span className="shrink-0 text-right tabular-nums"><span className="font-semibold text-destructive">{hoursText(s.hours)}</span><span className="block text-xs text-muted-foreground">target {hoursText(s.target_hours)}</span></span>
+              </li>
+            ))}
+          </ul>
+          {data && !data.late_steps.length && <div className="px-5 py-10 text-center text-sm text-muted-foreground">Nothing late in this period.</div>}
+        </Panel>
+        <Panel title="Re-dyes" sub="Lots that failed the quality check" className="xl:col-span-2">
+          <ul className="divide-y">
+            {data?.redyes.map((r, i) => (
+              <li key={i} className="flex gap-3 px-5 py-3 text-sm">
+                <RotateCcw className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                <span className="min-w-0">
+                  <Link className="font-medium hover:underline" to={`/lots/${r.lot_id}`}>{r.lot_no}</Link> <span className="text-muted-foreground">· {r.party} · {r.colour}</span>
+                  <span className="block text-xs text-muted-foreground">{r.reason} · {timeText(r.finished_at)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {data && !data.redyes.length && <div className="px-5 py-10 text-center text-sm text-muted-foreground">No re-dyes in this period.</div>}
+        </Panel>
+      </div>
+    </div>
+  )
+}
