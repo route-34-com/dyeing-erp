@@ -1,9 +1,8 @@
-import { RotateCcw } from 'lucide-react'
+import { RotateCcw, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { TimeBar } from '@/components/shared/time-bar'
-import { Badge } from '@/components/ui/badge'
 import type { OpenLot } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -16,43 +15,53 @@ export const colourOf = (name: string) => COLOURS[name.trim().toLowerCase()] ?? 
 
 /** The dyed colour as a fabric swatch. */
 export function Swatch({ colour, className }: { colour: string; className?: string }) {
-  return (
-    <span title={colour} className={cn('inline-block size-5 shrink-0 rounded-md ring-1 ring-black/10 ring-inset', className)}
-      style={{ background: `linear-gradient(135deg, rgb(255 255 255 / .18), transparent 55%), ${colourOf(colour)}` }} />
-  )
+  return <span title={colour} className={cn('inline-block size-4 shrink-0 rounded ring-1 ring-black/15 ring-inset', className)} style={{ background: colourOf(colour) }} />
 }
 
-/** One lot: the colour band on the left, what it is, and its time against the stage target. */
+const PILL = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3'
+
+export function LatePill() {
+  return <span className={cn(PILL, 'bg-destructive/10 text-destructive')}><TriangleAlert />Late</span>
+}
+
+export function RedyePill({ count }: { count: number }) {
+  return <span className={cn(PILL, 'bg-warning/15 text-warning-foreground')}><RotateCcw />Re-dye {count > 1 ? `×${count}` : ''}</span>
+}
+
+export function StatePill({ started }: { started: boolean }) {
+  return started
+    ? <span className={cn(PILL, 'bg-card text-foreground ring-1 ring-foreground/25 ring-inset')}><span className="size-1.5 rounded-full bg-success" />In progress</span>
+    : <span className={cn(PILL, 'bg-muted text-muted-foreground')}><span className="size-1.5 rounded-full border border-muted-foreground/60" />Waiting</span>
+}
+
+/** One lot: dye colour on the left edge, lot no. and party, colour and weight, then time against the stage target. */
 export function LotCard({ lot, children, compact = false }: { lot: OpenLot; children?: ReactNode; compact?: boolean }) {
-  const badges = (
-    <div className={cn('flex shrink-0 gap-1', compact ? 'flex-wrap' : 'flex-col items-end')}>
-      {lot.late && <Badge variant="destructive">Late</Badge>}
-      {lot.redyes > 0 && (
-        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800"><RotateCcw />Re-dye {lot.redyes}</Badge>
-      )}
-    </div>
-  )
   return (
-    <div className={cn('group relative min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs transition hover:shadow-sm',
-      lot.late && 'border-destructive/40')}>
-      <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: colourOf(lot.colour) }} />
-      <div className={cn('grid gap-2.5 py-3 pr-3 pl-4.5', compact && 'gap-2 py-2.5')}>
+    <div className={cn('relative min-w-0 overflow-hidden rounded-lg border bg-card transition hover:border-foreground/25',
+      lot.late && 'border-destructive/45')}>
+      <span className="absolute inset-y-0 left-0 w-1" style={{ background: colourOf(lot.colour) }} />
+      <div className={cn('grid gap-2.5 py-3 pr-3 pl-4', compact && 'gap-2 py-2.5')}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <Link to={`/lots/${lot.id}`} className="font-semibold tracking-tight hover:text-primary hover:underline">{lot.lot_no}</Link>
+            <Link to={`/lots/${lot.id}`} className={cn('font-semibold hover:underline', !compact && 'text-base')}>{lot.lot_no}</Link>
             <div className="truncate text-sm text-muted-foreground">{lot.party}</div>
           </div>
-          {!compact && badges}
+          {!compact && <StatePill started={!!lot.started_at} />}
         </div>
-        {compact && (lot.late || lot.redyes > 0) && <div className="-mt-1">{badges}</div>}
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <Swatch colour={lot.colour} />
           <span className="truncate font-medium">{lot.colour}</span>
-          <span className="shrink-0 whitespace-nowrap text-muted-foreground">· {lot.grey_kg} kg</span>
+          <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{lot.grey_kg} kg</span>
         </div>
-        {!compact && <div className="-mt-1 truncate text-xs text-muted-foreground">{lot.fabric}</div>}
+        {!compact && <div className="-mt-1.5 truncate text-xs text-muted-foreground">{lot.fabric}{lot.rolls ? ` · ${lot.rolls} rolls` : ''}</div>}
+        {(lot.late || lot.redyes > 0 || compact) && (
+          <div className="flex flex-wrap gap-1">
+            {compact && <StatePill started={!!lot.started_at} />}
+            {lot.late && <LatePill />}
+            {lot.redyes > 0 && <RedyePill count={lot.redyes} />}
+          </div>
+        )}
         <TimeBar hours={lot.hours} target={lot.target_hours} compact={compact} />
-        {lot.started_at && compact && <div className="text-xs font-medium text-primary">In progress</div>}
         {children}
       </div>
     </div>

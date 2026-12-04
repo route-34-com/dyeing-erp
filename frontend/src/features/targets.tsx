@@ -32,11 +32,11 @@ function TargetRow({ stage, who }: { stage: Stage; who: string }) {
   })
   return (
     <form className="flex items-center gap-3 px-4 py-3" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">{(() => { const I = ROLE_ICON[stage.role]; return <I className="size-4" /> })()}</span>
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-foreground">{(() => { const I = ROLE_ICON[stage.role]; return <I className="size-4" /> })()}</span>
       <div className="min-w-0 flex-1"><div className="font-medium">{stage.position}. {stage.name}</div><div className="text-xs text-muted-foreground">{who} team</div></div>
-      <Input className="w-20 text-right" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+      <Input className="h-10 w-20 text-right tabular-nums" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
       <span className="w-10 text-sm text-muted-foreground">hours</span>
-      <Button type="submit" variant="outline" disabled={save.isPending || value === String(stage.target_hours)}>Save</Button>
+      <Button type="submit" className="h-10" disabled={save.isPending || value === String(stage.target_hours)}>Save</Button>
     </form>
   )
 }

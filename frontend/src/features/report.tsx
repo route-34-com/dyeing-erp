@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, Hourglass, RotateCcw } from 'lucide-react'
+import { AlertTriangle, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
+import { Page } from '@/components/shared/page'
 import { Stat } from '@/components/shared/stat'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -14,8 +15,8 @@ import { cn } from '@/lib/utils'
 
 function Panel({ title, sub, children, className }: { title: string; sub?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn('min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs', className)}>
-      <header className="border-b px-5 py-3.5"><h2 className="text-sm font-semibold">{title}</h2>{sub && <p className="text-xs text-muted-foreground">{sub}</p>}</header>
+    <section className={cn('min-w-0 overflow-hidden rounded-xl border bg-card', className)}>
+      <header className="border-b px-5 py-3"><h2 className="text-sm font-semibold">{title}</h2>{sub && <p className="text-xs text-muted-foreground">{sub}</p>}</header>
       {children}
     </section>
   )
@@ -32,21 +33,15 @@ export function ReportPage() {
   const SHORT: Record<string, string> = { inward: 'Inward', lab: 'Lab', dyeing: 'Dyeing', finishing: 'Finishing', qc: 'QC', dispatch: 'Dispatch' }
   const chart = stages.map((s) => ({ name: SHORT[s.key] ?? s.name, avg: s.avg_hours ?? 0, target: s.target_hours }))
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Late report</h1>
-          <p className="text-sm text-muted-foreground">Time counts from when a lot reaches a stage until that team presses Done.</p>
-        </div>
-        <Tabs value={days} onValueChange={(v) => setDays(String(v))}>
+    <Page title="Late report" description="Time counts from when a lot reaches a stage until that team presses Done."
+      actions={<Tabs value={days} onValueChange={(v) => setDays(String(v))}>
           <TabsList><TabsTrigger value="1">Today</TabsTrigger><TabsTrigger value="7">7 days</TabsTrigger><TabsTrigger value="30">30 days</TabsTrigger></TabsList>
-        </Tabs>
-      </div>
+        </Tabs>}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={CheckCircle2} label="Stages finished" value={done} tone="emerald" />
-        <Stat icon={Hourglass} label="Finished late" value={late} tone={late ? 'rose' : 'slate'} hint={done ? `${Math.round((late / done) * 100)}%` : undefined} />
-        <Stat icon={AlertTriangle} label="Late right now" value={lateNow} tone={lateNow ? 'rose' : 'slate'} />
-        <Stat icon={RotateCcw} label="Re-dyes" value={data?.redyes.length ?? 0} tone={data?.redyes.length ? 'orange' : 'slate'} />
+        <Stat label="Stages finished" value={done} />
+        <Stat label="Finished late" value={late} tone={late ? 'danger' : 'default'} hint={done ? `${Math.round((late / done) * 100)}%` : undefined} />
+        <Stat label="Late right now" value={lateNow} tone={lateNow ? 'danger' : 'default'} />
+        <Stat label="Re-dyes" value={data?.redyes.length ?? 0} tone={data?.redyes.length ? 'warning' : 'default'} />
       </div>
       <div className="grid gap-4 xl:grid-cols-5">
         <Panel title="Average time vs target" sub="Hours per stage" className="xl:col-span-2">
@@ -68,7 +63,7 @@ export function ReportPage() {
         </Panel>
         <Panel title="By stage" className="xl:col-span-3">
           <Table>
-            <TableHeader><TableRow>
+            <TableHeader><TableRow className="bg-muted/50 hover:bg-muted/50">
               <TableHead className="pl-5">Stage</TableHead><TableHead className="text-right">Done</TableHead>
               <TableHead className="text-right">Average</TableHead><TableHead className="text-right">Late</TableHead>
               <TableHead className="pr-5 text-right">Late now</TableHead>
@@ -105,7 +100,7 @@ export function ReportPage() {
           <ul className="divide-y">
             {data?.redyes.map((r, i) => (
               <li key={i} className="flex gap-3 px-5 py-3 text-sm">
-                <RotateCcw className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                <RotateCcw className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
                 <span className="min-w-0">
                   <Link className="font-medium hover:underline" to={`/lots/${r.lot_id}`}>{r.lot_no}</Link> <span className="text-muted-foreground">· {r.party} · {r.colour}</span>
                   <span className="block text-xs text-muted-foreground">{r.reason} · {timeText(r.finished_at)}</span>
@@ -116,6 +111,6 @@ export function ReportPage() {
           {data && !data.redyes.length && <div className="px-5 py-10 text-center text-sm text-muted-foreground">No re-dyes in this period.</div>}
         </Panel>
       </div>
-    </div>
+    </Page>
   )
 }
