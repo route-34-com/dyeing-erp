@@ -21,3 +21,12 @@ def migrate(engine: Engine) -> None:
         config = alembic_config()
         config.attributes["connection"] = conn
         command.upgrade(config, "head")
+
+
+def prepare(engine: Engine) -> None:
+    """Bring the schema up to date and make sure the configured manager account exists."""
+    from app.services.access import ensure_admin
+
+    migrate(engine)
+    with engine.connect() as conn, conn.begin():
+        ensure_admin(conn)

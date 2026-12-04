@@ -124,7 +124,9 @@ def open_step(conn: Connection, lot_id: int) -> dict:
 
 
 def check_role(p: dict, step: dict) -> None:
-    if p["role"] != "manager" and p["role"] != step["role"]:
+    from app.services.permissions import can
+
+    if not can(p["role"], "lots.work_any") and p["role"] != step["role"]:
         raise HttpError(403, f"This lot is with {ROLES[step['role']]} now")
 
 
@@ -190,7 +192,9 @@ def json_text(d: dict) -> str:
 def move(conn: Connection, lot_id: int, p: dict, stage: str, reason: str = "") -> None:
     """Manager drags a lot to another stage on the board: close its open step as 'moved' and open the new one."""
     step = open_step(conn, lot_id)
-    if p["role"] != "manager":
+    from app.services.permissions import can
+
+    if not can(p["role"], "lots.move"):
         raise HttpError(403, "Only the manager can move lots on the board")
     if not scalar(conn, "SELECT 1 FROM stages WHERE key = ?", (stage,)):
         raise HttpError(400, "No such stage")

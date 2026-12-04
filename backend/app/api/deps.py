@@ -6,6 +6,7 @@ from sqlalchemy import Connection
 from app.auth.sessions import client_ip, session_person
 from app.core.database import get_conn
 from app.core.errors import HttpError
+from app.services.permissions import can
 
 Conn = Annotated[Connection, Depends(get_conn)]
 
@@ -22,11 +23,16 @@ def current_person(request: Request, conn: Conn) -> dict:
 CurrentPerson = Annotated[dict, Depends(current_person)]
 
 
-def manager(person: CurrentPerson) -> dict:
-    """Return the signed-in person when they are the manager, else answer 403."""
-    if person["role"] != "manager":
-        raise HttpError(403, "Only the manager can do this")
-    return person
+def require(permission: str):
+    """Build a dependency that returns the signed-in person when their role has a permission, else 403."""
+
+    def check(person: CurrentPerson) -> dict:
+        if not can(person["role"], permission):
+            raise HttpError(403, "Your team doesn't have access to this")
+        return person
+
+    return Depends(check)
 
 
-Manager = Annotated[dict, Depends(manager)]
+def allowed(permission: str):
+    return Annotated[dict, require(permission)]

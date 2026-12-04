@@ -20,8 +20,8 @@ def slow_down(request: Request, action: str) -> None:
 
 
 @router.post("/invite")
-def invite_details(conn: Conn, body: dict = Body(...)):
-    return access.invite_details(conn, body.get("token"))
+def invite_details(request: Request, conn: Conn, body: dict = Body(...)):
+    return access.invite_details(conn, body.get("token"), client_ip(request))
 
 
 @router.post("/accept-invite")

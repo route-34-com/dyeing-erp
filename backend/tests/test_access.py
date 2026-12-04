@@ -19,8 +19,10 @@ def test_invite_without_email_returns_link_and_join_signs_in(login, anon):
     out = invite(m)
     assert out["emailed"] is False and "/invite#t=" in out["link"]
     token = token_of(out["link"])
-    assert anon.post("/api/auth/invite", json={"token": token}).json() == {"email": "ravi@example.com", "name": "Ravi",
-                                                                             "role": "dyeing"}
+    details = anon.post("/api/auth/invite", json={"token": token}).json()
+    assert {k: details[k] for k in ("email", "name", "role", "team")} == {
+        "email": "ravi@example.com", "name": "Ravi", "role": "dyeing", "team": "Dyeing"}
+    assert "Start and finish lots at Dyeing" in details["access"]
     r = anon.post("/api/auth/accept-invite", json={"token": token, "username": "ravi", "password": "longpass1"})
     assert r.status_code == 200, r.text
     assert anon.get("/api/me").json()["role"] == "dyeing"
@@ -108,3 +110,19 @@ def test_reset_link_and_forgot_password(login, anon, monkeypatch):
     answer = anon.post("/api/auth/forgot-password", json={"email": "QC@test.local"}).json()["message"]
     unknown = anon.post("/api/auth/forgot-password", json={"email": "nobody@test.local"}).json()["message"]
     assert answer == unknown and sent == [("qc@test.local", "Reset your Dye House password")]
+
+
+def test_roles_describe_access_and_invite_shows_it(login, anon, monkeypatch):
+    from app.services import access
+
+    m = login("manager")
+    roles = {r["key"]: r for r in m.get("/api/roles").json()}
+    assert roles["dyeing"]["name"] == "Dyeing" and "Start and finish lots at Dyeing" in roles["dyeing"]["access"]
+    assert "Invite people and manage accounts" in roles["manager"]["access"]
+    assert roles["stores"]["permissions"]["lots.create"] is True and roles["lab"]["permissions"]["lots.create"] is False
+    sent = []
+    monkeypatch.setattr(access, "send_mail", lambda to, subject, html, text: sent.append(html) or True)
+    m.post("/api/users/invite", json={"email": "d@example.com", "role": "dyeing"})
+    assert "Start and finish lots at Dyeing" in sent[0]
+    me = login("dyeing").get("/api/me").json()
+    assert me["permissions"]["board.view"] is False and me["permissions"]["lots.work"] is True

@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Body
 
-from app.api.deps import Conn, Manager
+from app.api.deps import Conn, allowed
+
+Manager = allowed("settings.manage")
 from app.core.errors import HttpError
 from app.services.access import clean_email
 from app.services.audit import record

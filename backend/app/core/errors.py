@@ -33,7 +33,10 @@ def install_error_handlers(app: FastAPI) -> None:
     """Answer every handled error with {"error": message}."""
 
     @app.exception_handler(HttpError)
-    async def http_error(_: Request, exc: HttpError) -> JSONResponse:
+    async def http_error(request: Request, exc: HttpError) -> JSONResponse:
+        if exc.status == 403 or (exc.status == 401 and request.method not in ("GET", "HEAD", "OPTIONS")):
+            from app.services.audit import record_denied
+            record_denied(request, exc.message)
         return JSONResponse({"error": exc.message}, status_code=exc.status)
 
     @app.exception_handler(IntegrityError)

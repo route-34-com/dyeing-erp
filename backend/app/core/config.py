@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     database_url: str = ""
     sqlite_path: Path | None = None
     jwt_secret: str = ""
+    admin_email: str = ""
+    admin_password: str = ""
+    admin_name: str = "Route34"
     app_url: str = ""
     smtp_host: str = ""
     smtp_port: int = 587

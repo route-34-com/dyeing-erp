@@ -9,7 +9,7 @@ from app.core.config import get_settings
 from app.core.database import get_engine, make_engine, write_transaction
 from app.db.mock import mark_built
 from app.db.dialect import Sql
-from app.db.migrate import migrate
+from app.db.migrate import migrate, prepare
 from app.db.rows import run, scalar
 
 # One account per role for now (real names come later).
@@ -100,7 +100,7 @@ def seed(engine=None) -> None:
 
 
 def upgrade() -> None:
-    migrate(get_engine())
+    prepare(get_engine())
     print("Database is up to date.")
 
 

@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 os.environ["DB_SCHEMA"] = "dye_test"
-for key in ("SMTP_HOST", "SMTP_FROM", "SMTP_USER", "SMTP_PASSWORD", "APP_URL"):
+for key in ("SMTP_HOST", "SMTP_FROM", "SMTP_USER", "SMTP_PASSWORD", "APP_URL", "ADMIN_EMAIL", "ADMIN_PASSWORD"):
     os.environ[key] = ""
 LITE = not os.environ.get("DATABASE_URL", "").startswith("postgres")
 LITE_FILE = Path(tempfile.gettempdir()) / "dyeing_erp_test.db"

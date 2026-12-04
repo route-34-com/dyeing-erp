@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.errors import HttpError
 from app.db.rows import execute, one
 from app.services.audit import record
+from app.services.permissions import access_lines, permissions_for, roles
 
 router = APIRouter(prefix="/api")
 DISABLED = "This account is switched off. Ask the manager to switch it back on."
@@ -61,8 +62,15 @@ def logout(request: Request, response: Response, person: CurrentPerson, conn: Co
 
 @router.get("/me")
 def me(person: CurrentPerson):
-    """Return the signed-in person."""
-    return {k: v for k, v in person.items() if k != "ip"}
+    """Return the signed-in person with what their team may do."""
+    return {**{k: v for k, v in person.items() if k != "ip"}, "permissions": permissions_for(person["role"]),
+            "access": access_lines(person["role"])}
+
+
+@router.get("/roles")
+def all_roles():
+    """Every team with its access, for the invite form and the invite page."""
+    return roles()
 
 
 @router.get("/meta")

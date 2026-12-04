@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Body, Request
 
-from app.api.deps import Conn, Manager
+from app.api.deps import Conn, allowed
+
+Manager = allowed("users.manage")
 from app.services import access
 
 router = APIRouter(prefix="/api/users")

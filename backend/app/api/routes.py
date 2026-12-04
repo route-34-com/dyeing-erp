@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Body
 
 from app import flow
-from app.api.deps import Conn, CurrentPerson, Manager
+from app.api.deps import Conn, CurrentPerson, allowed
+from app.services.permissions import can
 from app.core.errors import HttpError
 from app.db.rows import run, scalar
 from app.services.audit import record
@@ -15,7 +16,7 @@ def stages(conn: Conn):
 
 
 @router.put("/stages/{key}")
-def set_target(key: str, person: Manager, conn: Conn, body: dict = Body(...)):
+def set_target(key: str, person: allowed("targets.edit"), conn: Conn, body: dict = Body(...)):
     hours = float(body.get("target_hours") or 0)
     if not 0 < hours <= 500:
         raise HttpError(400, "Target hours must be more than 0")
@@ -30,30 +31,30 @@ def set_target(key: str, person: Manager, conn: Conn, body: dict = Body(...)):
 
 @router.get("/todo/{role}")
 def todo(role: str, person: CurrentPerson, conn: Conn):
-    if person["role"] not in ("manager", role):
+    if person["role"] != role and not can(person["role"], "lists.view_all"):
         raise HttpError(403, "You can only open your own team's list")
     return flow.todo(conn, role)
 
 
 @router.get("/board")
-def board(_: Manager, conn: Conn):
+def board(_: allowed("board.view"), conn: Conn):
     return flow.board(conn)
 
 
 @router.get("/report")
-def report(_: Manager, conn: Conn, days: int = 7):
+def report(_: allowed("report.view"), conn: Conn, days: int = 7):
     return flow.report(conn, max(1, min(days, 366)))
 
 
 @router.post("/lots")
 def create_lot(person: CurrentPerson, conn: Conn, body: dict = Body(...)):
-    if person["role"] not in ("stores", "manager"):
+    if not can(person["role"], "lots.create"):
         raise HttpError(403, "Only Stores can register a new lot")
     return {"id": flow.create_lot(conn, body, person)}
 
 
 @router.get("/lots/{lot_id}")
-def lot(lot_id: int, _: CurrentPerson, conn: Conn):
+def lot(lot_id: int, _: allowed("lots.view"), conn: Conn):
     return flow.lot_detail(conn, lot_id)
 
 

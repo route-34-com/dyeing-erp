@@ -54,18 +54,29 @@ def layout(label: str, title: str, body_html: str, footer: list[str], action: tu
 </td></tr></table></body></html>"""
 
 
-def invite_email(name: str | None, inviter: str, role: str, link: str) -> tuple[str, str, str]:
+def access_box(team: str, lines: list[str]) -> str:
+    """Return the 'What you can do' list shown in an invitation."""
+    items = "".join(f'<li style="margin:4px 0">{escape(line)}</li>' for line in lines)
+    return (f'<div style="margin:22px auto 0;max-width:420px;text-align:left;background:#f7f7f5;border:1px solid #ececea;'
+            f'border-radius:12px;padding:16px 20px;font-size:14px;color:#374151;line-height:1.5">'
+            f'<div style="font-weight:700;color:{INK};margin-bottom:6px">What you can do as {escape(team)}</div>'
+            f'<ul style="margin:0;padding-left:18px">{items}</ul></div>')
+
+
+def invite_email(name: str | None, inviter: str, role: str, link: str, access: list[str] | None = None) -> tuple[str, str, str]:
     """Return subject, HTML and text of an invitation."""
     team = TEAM_NAMES.get(role, role)
     article = "an" if team[0].lower() in "aeiou" else "a"
     hello = f"Hi {escape(name)}, " if name else ""
     body = (f"{hello}<b>{escape(inviter)}</b> has invited you to join the team as {article} <b>{escape(team)}</b>. "
-            "Click the button below to securely set your password and activate your account.")
+            "Click the button below to securely set your password and activate your account."
+            + (access_box(team, access) if access else ""))
     html = layout("Invitation", f"Welcome to {PRODUCT}", body,
                   ["This link will expire in 7 days.", "If you didn't expect this invitation, you can safely ignore this email."],
                   ("Accept Invitation", link))
-    text = (f"{inviter} has invited you to join {PRODUCT} as {article} {team}.\n\nSet your password: {link}\n\n"
-            "This link will expire in 7 days.")
+    can_do = "".join(f"\n- {line}" for line in access or [])
+    text = (f"{inviter} has invited you to join {PRODUCT} as {article} {team}.\n\nWhat you can do:{can_do}\n\n"
+            f"Set your password: {link}\n\nThis link will expire in 7 days.")
     return f"You've been invited to join {PRODUCT}", html, text
 
 

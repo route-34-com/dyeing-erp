@@ -26,3 +26,56 @@ def record(conn: Connection, person: dict | int | None, action: str, entity: str
               "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (person_id, name or "", action, entity, entity_id, label or "", json.dumps(scrub(details), ensure_ascii=False),
          ip or ""))
+
+
+def record_denied(request, message: str) -> None:
+    """Log a refused attempt (another team's lot, a manager page, a write while signed out)."""
+    from app.auth.sessions import client_ip, session_person
+    from app.core.database import write_transaction
+
+    with write_transaction() as conn:
+        person = session_person(conn, request)
+        record(conn, person, "access.denied", None, None, request.url.path,
+               {"method": request.method, "path": request.url.path, "reason": message}, client_ip(request))
+
+
+GROUPS = {"access": ["access.%"], "auth": ["auth.%"], "user": ["user.%"], "lot": ["lot.%"], "setting": ["stage.%", "email.%"]}
+
+
+def list_entries(conn: Connection, query: dict) -> dict:
+    """Return audit entries newest first, filtered by person, group, text and dates, paged by id."""
+    from datetime import date, datetime, timedelta, timezone
+
+    from app.db.rows import rows
+
+    where, params = [], []
+    if str(query.get("person") or "").isdigit():
+        where.append("person_id = ?")
+        params.append(int(query["person"]))
+    if query.get("group") in GROUPS:
+        likes = GROUPS[query["group"]]
+        where.append("(" + " OR ".join("action LIKE ?" for _ in likes) + ")")
+        params.extend(likes)
+    if query.get("q"):
+        text = f"%{str(query['q']).strip().lower()}%"
+        where.append("(lower(label) LIKE ? OR lower(person_name) LIKE ? OR lower(action) LIKE ? OR lower(details) LIKE ?)")
+        params.extend([text] * 4)
+    for key, op, extra in (("from", ">=", 0), ("to", "<", 1)):
+        try:
+            day = date.fromisoformat(str(query.get(key) or ""))
+        except ValueError:
+            continue
+        where.append(f"at {op} ?")
+        params.append(datetime(day.year, day.month, day.day, tzinfo=timezone.utc) + timedelta(days=extra))
+    if str(query.get("before") or "").isdigit():
+        where.append("id < ?")
+        params.append(int(query["before"]))
+    limit = min(max(int(query.get("limit") or 50), 1), 200)
+    sql_where = ("WHERE " + " AND ".join(where)) if where else ""
+    found = rows(conn, f"SELECT id, at, person_id, person_name, action, entity, entity_id, label, details, ip "
+                       f"FROM audit_log {sql_where} ORDER BY id DESC LIMIT ?", (*params, limit + 1))
+    for entry in found:
+        entry["details"] = json.loads(entry["details"] or "{}")
+    more = len(found) > limit
+    entries = found[:limit]
+    return {"entries": entries, "next": entries[-1]["id"] if more else None}

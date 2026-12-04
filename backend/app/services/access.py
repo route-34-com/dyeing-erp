@@ -12,6 +12,7 @@ from app.db.rows import execute, one, rows, scalar
 from app.flow import ROLES
 from app.services import tokens
 from app.services.audit import record
+from app.services.permissions import access_lines
 from app.services.email_templates import invite_email, reset_email
 from app.services.mailer import MailError, email_status, send_mail
 
@@ -81,7 +82,8 @@ def assert_manager_remains(conn: Connection, person_id: int) -> None:
 
 def send_invite(conn: Connection, person: dict, actor: dict, base_url: str) -> dict:
     url = link("invite", tokens.issue(conn, person["id"], "invite", actor["id"]), base_url)
-    return deliver(person["email"], invite_email(person["name"], actor["name"], person["role"], url), url)
+    message = invite_email(person["name"], actor["name"], person["role"], url, access_lines(person["role"]))
+    return deliver(person["email"], message, url)
 
 
 def invite(conn: Connection, body: dict, actor: dict, base_url: str) -> dict:
@@ -171,11 +173,14 @@ def remove(conn: Connection, person_id: int, actor: dict) -> None:
            actor.get("ip", ""))
 
 
-def invite_details(conn: Connection, token) -> dict:
+def invite_details(conn: Connection, token, ip: str = "") -> dict:
     found = tokens.peek(conn, token, "invite")
     if not found:
+        record(conn, None, "user.invite_link_invalid", None, None, "", {}, ip)
         raise HttpError(400, tokens.EXPIRED)
-    return {"email": found["email"], "name": found["name"], "role": found["role"]}
+    record(conn, None, "user.invite_opened", "person", found["id"], found["name"], {"email": found["email"]}, ip)
+    return {"email": found["email"], "name": found["name"], "role": found["role"], "team": ROLES[found["role"]],
+            "access": access_lines(found["role"])}
 
 
 def accept_invite(conn: Connection, body: dict, ip: str) -> dict:
@@ -199,14 +204,18 @@ def accept_invite(conn: Connection, body: dict, ip: str) -> dict:
 
 def forgot_password(conn: Connection, email_value, ip: str) -> str:
     """Email a reset link when the address belongs to an active account; the answer never says which."""
-    if not email_ready():
-        return NO_EMAIL_RESET
     email = str(email_value or "").strip().lower()
+    if not email_ready():
+        record(conn, None, "user.reset_requested", None, None, email, {"email": email, "email_set_up": False}, ip)
+        return NO_EMAIL_RESET
     person = by_email(conn, email) if EMAIL.fullmatch(email) else None
     if person and person["status"] == "active":
         url = link("reset", tokens.issue(conn, person["id"], "reset", None), get_settings().app_url)
-        record(conn, person["id"], "user.reset_requested", "person", person["id"], person["name"], {}, ip)
-        deliver(person["email"], reset_email(url), url)
+        sent = deliver(person["email"], reset_email(url), url)["emailed"]
+        record(conn, person["id"], "user.reset_requested", "person", person["id"], person["name"],
+               {"email": email, "emailed": sent}, ip)
+    else:
+        record(conn, None, "user.reset_requested", None, None, email, {"email": email, "account": False}, ip)
     return FORGOT_ANSWER
 
 
@@ -222,3 +231,21 @@ def reset_password(conn: Connection, body: dict, ip: str) -> None:
     execute(conn, "UPDATE people SET password_hash = ? WHERE id = ?", (hash_password(body["password"]), found["id"]))
     revoke_sessions(conn, found["id"])
     record(conn, found["id"], "user.reset_done", "person", found["id"], found["name"], {}, ip)
+
+
+def ensure_admin(conn: Connection) -> None:
+    """Create the manager account named by ADMIN_EMAIL / ADMIN_PASSWORD when it does not exist yet."""
+    s = get_settings()
+    if not (s.admin_email and s.admin_password):
+        return
+    email = clean_email(s.admin_email)
+    if one(conn, "SELECT id FROM people WHERE lower(email) = ?", (email,)):
+        return
+    username = email.split("@")[0]
+    if scalar(conn, "SELECT COUNT(*) FROM people WHERE lower(username) = ?", (username,)):
+        username = f"{username}-{secrets.token_hex(2)}"
+    person_id = scalar(conn, "INSERT INTO people (name, role, email, username, status, password_hash, created_at) "
+                             "VALUES (?, 'manager', ?, ?, 'active', ?, ?) RETURNING id",
+                       (s.admin_name or "Route34", email, username, hash_password(s.admin_password),
+                        datetime.now(timezone.utc)))
+    record(conn, None, "user.admin_created", "person", person_id, s.admin_name or "Route34", {"email": email})
