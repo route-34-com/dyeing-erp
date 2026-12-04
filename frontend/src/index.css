@@ -135,6 +135,9 @@
   html {
     @apply font-sans;
     }
+  @media (min-width: 1024px) {
+    html { font-size: 14px; }
+  }
 }
 @layer components {
   .num { @apply text-right tabular-nums whitespace-nowrap; }
