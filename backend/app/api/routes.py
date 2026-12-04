@@ -1,79 +1,74 @@
-from fastapi import APIRouter, Body, Depends, Header
-from sqlalchemy import Connection
+from fastapi import APIRouter, Body
 
 from app import flow
-from app.core.database import get_conn
+from app.api.deps import Conn, CurrentPerson, Manager
 from app.core.errors import HttpError
-from app.db.rows import one, rows, run, scalar
+from app.db.rows import run, scalar
+from app.services.audit import record
 
 router = APIRouter(prefix="/api")
 
 
-def who(x_person: int | None = Header(default=None)) -> int:
-    """The person using the screen (picked on the start page, sent with every write)."""
-    if not x_person:
-        raise HttpError(400, "Pick who you are first")
-    return x_person
-
-
-@router.get("/people")
-def people(conn: Connection = Depends(get_conn)):
-    return rows(conn, "SELECT id, name, role FROM people WHERE active ORDER BY id")
-
-
 @router.get("/stages")
-def stages(conn: Connection = Depends(get_conn)):
+def stages(conn: Conn):
     return {"stages": flow.stages(conn), "roles": flow.ROLES}
 
 
 @router.put("/stages/{key}")
-def set_target(key: str, body: dict = Body(...), person: int = Depends(who), conn: Connection = Depends(get_conn)):
-    if flow.person(conn, person)["role"] != "manager":
-        raise HttpError(403, "Only the manager can change target times")
+def set_target(key: str, person: Manager, conn: Conn, body: dict = Body(...)):
     hours = float(body.get("target_hours") or 0)
     if not 0 < hours <= 500:
         raise HttpError(400, "Target hours must be more than 0")
+    old = scalar(conn, "SELECT target_hours FROM stages WHERE key = ?", (key,))
+    if old is None:
+        raise HttpError(404, "No such stage")
     run(conn, "UPDATE stages SET target_hours = ? WHERE key = ?", (hours, key))
+    record(conn, person, "stage.target", "stage", None, flow.stage_name(conn, key),
+           {"target_hours": {"from": old, "to": hours}}, person["ip"])
     return {"ok": True}
 
 
 @router.get("/todo/{role}")
-def todo(role: str, conn: Connection = Depends(get_conn)):
+def todo(role: str, person: CurrentPerson, conn: Conn):
+    if person["role"] not in ("manager", role):
+        raise HttpError(403, "You can only open your own team's list")
     return flow.todo(conn, role)
 
 
 @router.get("/board")
-def board(conn: Connection = Depends(get_conn)):
+def board(_: Manager, conn: Conn):
     return flow.board(conn)
 
 
 @router.get("/report")
-def report(days: int = 7, conn: Connection = Depends(get_conn)):
+def report(_: Manager, conn: Conn, days: int = 7):
     return flow.report(conn, max(1, min(days, 366)))
 
 
 @router.post("/lots")
-def create_lot(body: dict = Body(...), person: int = Depends(who), conn: Connection = Depends(get_conn)):
+def create_lot(person: CurrentPerson, conn: Conn, body: dict = Body(...)):
+    if person["role"] not in ("stores", "manager"):
+        raise HttpError(403, "Only Stores can register a new lot")
     return {"id": flow.create_lot(conn, body, person)}
 
 
 @router.get("/lots/{lot_id}")
-def lot(lot_id: int, conn: Connection = Depends(get_conn)):
+def lot(lot_id: int, _: CurrentPerson, conn: Conn):
     return flow.lot_detail(conn, lot_id)
 
 
 @router.post("/lots/{lot_id}/start")
-def start(lot_id: int, person: int = Depends(who), conn: Connection = Depends(get_conn)):
+def start(lot_id: int, person: CurrentPerson, conn: Conn):
     flow.start(conn, lot_id, person)
     return {"ok": True}
 
 
 @router.post("/lots/{lot_id}/done")
-def done(lot_id: int, body: dict = Body(...), person: int = Depends(who), conn: Connection = Depends(get_conn)):
+def done(lot_id: int, person: CurrentPerson, conn: Conn, body: dict = Body(...)):
     return {"next": flow.finish(conn, lot_id, person, body.get("data") or {}, str(body.get("note") or ""))}
 
 
 @router.post("/lots/{lot_id}/move")
-def move(lot_id: int, body: dict = Body(...), person: int = Depends(who), conn: Connection = Depends(get_conn)):
+def move(lot_id: int, person: CurrentPerson, conn: Conn, body: dict = Body(...)):
     flow.move(conn, lot_id, person, str(body.get("stage") or ""), str(body.get("reason") or ""))
     return {"ok": True}

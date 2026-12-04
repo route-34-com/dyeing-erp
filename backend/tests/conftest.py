@@ -14,6 +14,7 @@ if LITE:
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth.lockout import lockout
 from app.auth.passwords import hash_password
 from app.core.database import get_engine, reset_engine
 from app.db.rows import run
@@ -36,6 +37,7 @@ def wipe():
 @pytest.fixture
 def app():
     wipe()
+    lockout.reset()
     application = create_app()
     with TestClient(application):
         with get_engine().connect() as conn, conn.begin():

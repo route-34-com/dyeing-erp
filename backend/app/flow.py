@@ -6,6 +6,7 @@ from sqlalchemy import Connection
 from app.core.errors import HttpError
 from app.db.dialect import Sql
 from app.db.rows import marks, one, rows, run, scalar
+from app.services.audit import record
 
 ROLES = {
     "stores": "Stores", "lab": "Lab", "dyeing": "Dyeing", "finishing": "Finishing",
@@ -81,20 +82,12 @@ def stages(conn: Connection) -> list[dict]:
     return out
 
 
-def person(conn: Connection, person_id: int) -> dict:
-    p = one(conn, "SELECT id, name, role FROM people WHERE id = ? AND active", (person_id,))
-    if not p:
-        raise HttpError(400, "Pick who you are first")
-    return p
-
-
 def enter(conn: Connection, lot_id: int, stage: str) -> None:
     run(conn, "INSERT INTO steps (lot_id, stage) VALUES (?, ?)", (lot_id, stage))
     run(conn, "UPDATE lots SET stage = ? WHERE id = ?", (stage, lot_id))
 
 
-def create_lot(conn: Connection, body: dict, person_id: int) -> int:
-    p = person(conn, person_id)
+def create_lot(conn: Connection, body: dict, p: dict) -> int:
     if p["role"] not in ("stores", "manager"):
         raise HttpError(403, "Only Stores can register a new lot")
     for key, label in (("party", "Party"), ("fabric", "Fabric"), ("colour", "Colour")):
@@ -109,6 +102,9 @@ def create_lot(conn: Connection, body: dict, person_id: int) -> int:
                     (lot_no, body["party"].strip(), body["fabric"].strip(), body["colour"].strip(), kg,
                      int(body["rolls"]) if body.get("rolls") else None, body.get("due_date") or None))
     enter(conn, lot_id, "inward")
+    record(conn, p, "lot.create", "lot", lot_id, lot_no,
+           {"party": body["party"].strip(), "fabric": body["fabric"].strip(), "colour": body["colour"].strip(),
+            "grey_kg": kg, "rolls": body.get("rolls") or None, "due_date": body.get("due_date") or None}, p.get("ip", ""))
     return lot_id
 
 
@@ -119,7 +115,8 @@ def next_lot_no(conn: Connection) -> str:
 
 
 def open_step(conn: Connection, lot_id: int) -> dict:
-    step = one(conn, "SELECT s.id, s.stage, s.started_at, st.role FROM steps s JOIN stages st ON st.key = s.stage "
+    step = one(conn, "SELECT s.id, s.stage, s.started_at, st.role, st.name AS stage_name, l.lot_no "
+                     "FROM steps s JOIN stages st ON st.key = s.stage JOIN lots l ON l.id = s.lot_id "
                      "WHERE s.lot_id = ? AND s.finished_at IS NULL", (lot_id,))
     if not step:
         raise HttpError(400, "This lot is already dispatched")
@@ -131,17 +128,18 @@ def check_role(p: dict, step: dict) -> None:
         raise HttpError(403, f"This lot is with {ROLES[step['role']]} now")
 
 
-def start(conn: Connection, lot_id: int, person_id: int) -> None:
-    p, step = person(conn, person_id), open_step(conn, lot_id)
+def start(conn: Connection, lot_id: int, p: dict) -> None:
+    step = open_step(conn, lot_id)
     check_role(p, step)
     if step["started_at"]:
         raise HttpError(400, "Already started")
     run(conn, f"UPDATE steps SET started_at = {Sql(conn).now}, started_by = ? WHERE id = ?", (p["id"], step["id"]))
+    record(conn, p, "lot.start", "lot", lot_id, step["lot_no"], {"stage": step["stage_name"]}, p.get("ip", ""))
 
 
-def finish(conn: Connection, lot_id: int, person_id: int, data: dict, note: str = "") -> str:
+def finish(conn: Connection, lot_id: int, p: dict, data: dict, note: str = "") -> str:
     """Close the lot's open step and send it to the next stage. Returns where it went."""
-    p, step = person(conn, person_id), open_step(conn, lot_id)
+    step = open_step(conn, lot_id)
     check_role(p, step)
     clean = {}
     for f in FORMS[step["stage"]]:
@@ -164,23 +162,34 @@ def finish(conn: Connection, lot_id: int, person_id: int, data: dict, note: str 
     if result == "fail":
         run(conn, "UPDATE lots SET redyes = redyes + 1 WHERE id = ?", (lot_id,))
         enter(conn, lot_id, "dyeing")
-        return "dyeing"
-    nxt = scalar(conn, "SELECT key FROM stages WHERE position > (SELECT position FROM stages WHERE key = ?) "
-                       "ORDER BY position LIMIT 1", (step["stage"],))
-    if nxt:
-        enter(conn, lot_id, nxt)
-        return nxt
-    run(conn, f"UPDATE lots SET stage = NULL, closed_at = {q.now} WHERE id = ?", (lot_id,))
-    return "dispatched"
+        nxt = "dyeing"
+    else:
+        nxt = scalar(conn, "SELECT key FROM stages WHERE position > (SELECT position FROM stages WHERE key = ?) "
+                           "ORDER BY position LIMIT 1", (step["stage"],))
+        if nxt:
+            enter(conn, lot_id, nxt)
+        else:
+            run(conn, f"UPDATE lots SET stage = NULL, closed_at = {q.now} WHERE id = ?", (lot_id,))
+            nxt = "dispatched"
+    labels = {f["key"]: f["label"] for f in FORMS[step["stage"]]}
+    record(conn, p, "lot.fail_qc" if result == "fail" else "lot.done", "lot", lot_id, step["lot_no"],
+           {"stage": step["stage_name"], "entered": {labels[k]: v for k, v in clean.items()}, "note": note.strip(),
+            "sent_to": stage_name(conn, nxt)}, p.get("ip", ""))
+    return nxt
+
+
+def stage_name(conn: Connection, key: str) -> str:
+    """Return a stage's name, or 'Dispatched' once the lot has left."""
+    return scalar(conn, "SELECT name FROM stages WHERE key = ?", (key,)) or "Dispatched"
 
 
 def json_text(d: dict) -> str:
     return json.dumps(d, ensure_ascii=False)
 
 
-def move(conn: Connection, lot_id: int, person_id: int, stage: str, reason: str = "") -> None:
+def move(conn: Connection, lot_id: int, p: dict, stage: str, reason: str = "") -> None:
     """Manager drags a lot to another stage on the board: close its open step as 'moved' and open the new one."""
-    p, step = person(conn, person_id), open_step(conn, lot_id)
+    step = open_step(conn, lot_id)
     if p["role"] != "manager":
         raise HttpError(403, "Only the manager can move lots on the board")
     if not scalar(conn, "SELECT 1 FROM stages WHERE key = ?", (stage,)):
@@ -190,6 +199,8 @@ def move(conn: Connection, lot_id: int, person_id: int, stage: str, reason: str 
     run(conn, f"UPDATE steps SET finished_at = {Sql(conn).now}, finished_by = ?, result = 'moved', note = ? WHERE id = ?",
         (p["id"], reason.strip(), step["id"]))
     enter(conn, lot_id, stage)
+    record(conn, p, "lot.move", "lot", lot_id, step["lot_no"],
+           {"from": step["stage_name"], "to": stage_name(conn, stage), "reason": reason.strip()}, p.get("ip", ""))
 
 
 def todo(conn: Connection, role: str) -> dict:

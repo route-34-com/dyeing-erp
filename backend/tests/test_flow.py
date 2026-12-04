@@ -1,125 +1,101 @@
-"""Walks one lot through every stage, including a failed QC, against a throwaway schema."""
-import os
-import tempfile
+"""Walks lots through every stage as signed-in team accounts, including a failed QC and the manager's moves."""
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
-
-os.environ["DB_SCHEMA"] = "dye_test"
-LITE = not os.environ.get("DATABASE_URL", "").startswith("postgres")
-LITE_FILE = Path(tempfile.gettempdir()) / "dyeing_erp_test.db"
-if LITE:
-    os.environ["DATABASE_URL"] = f"sqlite:///{LITE_FILE.as_posix()}"
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.core.database import get_engine, reset_engine
+from app.core.database import get_engine
 from app.db.rows import run, scalar
-from app.factory import create_app
 
-
-def wipe():
-    if LITE:
-        reset_engine()
-        LITE_FILE.unlink(missing_ok=True)
-        return
-    with get_engine().connect() as conn, conn.begin():
-        run(conn, "DROP SCHEMA IF EXISTS dye_test CASCADE")
-
-
-@pytest.fixture
-def client():
-    wipe()
-    with TestClient(create_app()) as c:
-        with get_engine().connect() as conn, conn.begin():
-            for name, role in [("S", "stores"), ("L", "lab"), ("D", "dyeing"), ("F", "finishing"), ("Q", "qc"),
-                               ("P", "dispatch"), ("M", "manager")]:
-                run(conn, "INSERT INTO people (name, role) VALUES (?, ?)", (name, role))
-        yield c
-    wipe()
-
-
-ID = {"stores": 1, "lab": 2, "dyeing": 3, "finishing": 4, "qc": 5, "dispatch": 6, "manager": 7}
 FILL = {
     "inward": {"weighed_kg": "99"}, "lab": {"recipe_no": "R1", "shade": "Matched first time"},
     "dyeing": {"machine": "Jet 1"}, "finishing": {"process": "Stenter"}, "dispatch": {"dc_no": "DC1", "packed_kg": "95"},
 }
+LOT = {"party": "P", "fabric": "F", "colour": "Navy", "grey_kg": 100}
 
 
-def as_(role):
-    return {"X-Person": str(ID[role])}
+@pytest.fixture
+def teams(login):
+    return {role: login(role) for role in ("stores", "lab", "dyeing", "finishing", "qc", "dispatch", "manager")}
 
 
-def done(c, lot, role, data):
-    r = c.post(f"/api/lots/{lot}/done", json={"data": data}, headers=as_(role))
+def done(c, lot, data):
+    r = c.post(f"/api/lots/{lot}/done", json={"data": data})
     assert r.status_code == 200, r.text
     return r.json()["next"]
 
 
-def test_whole_flow_with_redye(client):
-    c = client
-    assert c.post("/api/lots", json={"party": "P", "fabric": "F", "colour": "Navy", "grey_kg": 100},
-                  headers=as_("lab")).status_code == 403
-    lot = c.post("/api/lots", json={"party": "P", "fabric": "F", "colour": "Navy", "grey_kg": 100},
-                 headers=as_("stores")).json()["id"]
-    assert [x["lot_no"] for x in c.get("/api/todo/stores").json()["waiting"]] == ["L-1001"]
+def test_whole_flow_with_redye(teams):
+    t = teams
+    assert t["lab"].post("/api/lots", json=LOT).status_code == 403
+    lot = t["stores"].post("/api/lots", json=LOT).json()["id"]
+    assert [x["lot_no"] for x in t["stores"].get("/api/todo/stores").json()["waiting"]] == ["L-1001"]
 
-    # someone else's lot is refused; a required field is checked
-    assert c.post(f"/api/lots/{lot}/done", json={"data": FILL["inward"]}, headers=as_("lab")).status_code == 403
-    assert c.post(f"/api/lots/{lot}/done", json={"data": {}}, headers=as_("stores")).status_code == 400
+    assert t["stores"].post(f"/api/lots/{lot}/done", json={"data": {}}).status_code == 400
+    assert t["stores"].post(f"/api/lots/{lot}/start").status_code == 200
+    assert len(t["stores"].get("/api/todo/stores").json()["in_progress"]) == 1
+    assert done(t["stores"], lot, FILL["inward"]) == "lab"
+    assert len(t["lab"].get("/api/todo/lab").json()["waiting"]) == 1
+    assert done(t["lab"], lot, FILL["lab"]) == "dyeing"
+    assert done(t["dyeing"], lot, FILL["dyeing"]) == "finishing"
+    assert done(t["finishing"], lot, FILL["finishing"]) == "qc"
+    assert t["qc"].post(f"/api/lots/{lot}/done", json={"data": {"result": "Fail"}}).status_code == 400
+    assert done(t["qc"], lot, {"result": "Fail", "reason": "Too light"}) == "dyeing"
+    assert done(t["dyeing"], lot, FILL["dyeing"]) == "finishing"
+    assert done(t["finishing"], lot, FILL["finishing"]) == "qc"
+    assert done(t["qc"], lot, {"result": "Pass"}) == "dispatch"
+    assert done(t["manager"], lot, FILL["dispatch"]) == "dispatched"
 
-    assert c.post(f"/api/lots/{lot}/start", headers=as_("stores")).status_code == 200
-    assert len(c.get("/api/todo/stores").json()["in_progress"]) == 1
-    assert done(c, lot, "stores", FILL["inward"]) == "lab"
-    assert len(c.get("/api/todo/lab").json()["waiting"]) == 1
-    assert done(c, lot, "lab", FILL["lab"]) == "dyeing"
-    assert done(c, lot, "dyeing", FILL["dyeing"]) == "finishing"
-    assert done(c, lot, "finishing", FILL["finishing"]) == "qc"
-    # fail needs a reason, then goes back to dyeing as a re-dye
-    assert c.post(f"/api/lots/{lot}/done", json={"data": {"result": "Fail"}}, headers=as_("qc")).status_code == 400
-    assert done(c, lot, "qc", {"result": "Fail", "reason": "Too light"}) == "dyeing"
-    assert done(c, lot, "dyeing", FILL["dyeing"]) == "finishing"
-    assert done(c, lot, "finishing", FILL["finishing"]) == "qc"
-    assert done(c, lot, "qc", {"result": "Pass"}) == "dispatch"
-    # the manager may act for anyone
-    assert done(c, lot, "manager", FILL["dispatch"]) == "dispatched"
-
-    detail = c.get(f"/api/lots/{lot}").json()
+    m = t["manager"]
+    detail = m.get(f"/api/lots/{lot}").json()
     assert detail["stage"] is None and detail["redyes"] == 1 and len(detail["steps"]) == 9
-    assert c.get("/api/board").json()["dispatched"][0]["id"] == lot
-    rep = c.get("/api/report").json()
+    assert m.get("/api/board").json()["dispatched"][0]["id"] == lot
+    rep = m.get("/api/report").json()
     assert rep["redyes"][0]["reason"] == "Too light"
     assert {s["key"]: s["done"] for s in rep["by_stage"]}["dyeing"] == 2
 
 
-def test_login_by_role_any_password(client):
-    r = client.post("/api/login", json={"role": "lab", "username": "", "password": ""})
-    assert r.status_code == 200 and r.json()["role"] == "lab"
-    assert client.post("/api/login", json={"role": "nobody"}).status_code == 400
+def test_team_cannot_act_on_other_team(teams):
+    lot = teams["stores"].post("/api/lots", json=LOT).json()["id"]
+    r = teams["lab"].post(f"/api/lots/{lot}/done", json={"data": FILL["inward"]})
+    assert r.status_code == 403 and r.json()["error"] == "This lot is with Stores now"
+    assert teams["lab"].post(f"/api/lots/{lot}/start").status_code == 403
 
 
-def test_late_after_target(client):
-    c = client
-    lot = c.post("/api/lots", json={"party": "P", "fabric": "F", "colour": "Navy", "grey_kg": 50},
-                 headers=as_("stores")).json()["id"]
+def test_team_lists_and_manager_screens(teams, anon):
+    assert teams["lab"].get("/api/todo/lab").status_code == 200
+    assert teams["lab"].get("/api/todo/stores").status_code == 403
+    assert teams["manager"].get("/api/todo/stores").status_code == 200
+    assert teams["stores"].get("/api/board").status_code == 403
+    assert teams["stores"].get("/api/report").status_code == 403
+    assert anon.get("/api/board").status_code == 401
+    assert anon.post("/api/lots", json=LOT).status_code == 401
+
+
+def test_header_cannot_pick_another_person(teams):
+    lot = teams["stores"].post("/api/lots", json=LOT).json()["id"]
+    r = teams["lab"].post(f"/api/lots/{lot}/done", json={"data": FILL["inward"]}, headers={"X-Person": "7"})
+    assert r.status_code == 403
+
+
+def test_late_after_target(teams):
+    lot = teams["stores"].post("/api/lots", json={**LOT, "grey_kg": 50}).json()["id"]
     with get_engine().connect() as conn, conn.begin():
         run(conn, "UPDATE steps SET entered_at = ? WHERE lot_id = ?", (datetime.now(timezone.utc) - timedelta(hours=3), lot))
         assert scalar(conn, "SELECT target_hours FROM stages WHERE key = 'inward'") == 2
-    assert c.get("/api/board").json()["lots"][0]["late"] is True
-    assert c.put("/api/stages/inward", json={"target_hours": 5}, headers=as_("stores")).status_code == 403
-    assert c.put("/api/stages/inward", json={"target_hours": 5}, headers=as_("manager")).status_code == 200
-    assert c.get("/api/board").json()["lots"][0]["late"] is False
+    m = teams["manager"]
+    assert m.get("/api/board").json()["lots"][0]["late"] is True
+    assert teams["stores"].put("/api/stages/inward", json={"target_hours": 5}).status_code == 403
+    assert m.put("/api/stages/inward", json={"target_hours": 5}).status_code == 200
+    assert m.get("/api/board").json()["lots"][0]["late"] is False
 
 
-def test_manager_moves_lot_on_board(client):
-    c = client
-    lot = c.post("/api/lots", json={"party": "P", "fabric": "F", "colour": "Navy", "grey_kg": 50},
-                 headers=as_("stores")).json()["id"]
-    assert c.post(f"/api/lots/{lot}/move", json={"stage": "dyeing"}, headers=as_("stores")).status_code == 403
-    assert c.post(f"/api/lots/{lot}/move", json={"stage": "inward"}, headers=as_("manager")).status_code == 400
-    assert c.post(f"/api/lots/{lot}/move", json={"stage": "dyeing", "reason": "Urgent"},
-                  headers=as_("manager")).status_code == 200
-    steps = c.get(f"/api/lots/{lot}").json()["steps"]
+def test_manager_moves_lot_on_board(teams):
+    lot = teams["stores"].post("/api/lots", json={**LOT, "grey_kg": 50}).json()["id"]
+    m = teams["manager"]
+    assert teams["stores"].post(f"/api/lots/{lot}/move", json={"stage": "dyeing"}).status_code == 403
+    assert m.post(f"/api/lots/{lot}/move", json={"stage": "inward"}).status_code == 400
+    assert m.post(f"/api/lots/{lot}/move", json={"stage": "dyeing", "reason": "Urgent"}).status_code == 200
+    steps = m.get(f"/api/lots/{lot}").json()["steps"]
     assert [(s["stage"], s["result"]) for s in steps] == [("inward", "moved"), ("dyeing", None)]
     assert steps[0]["note"] == "Urgent"
-    assert len(c.get("/api/todo/dyeing").json()["waiting"]) == 1
+    assert len(teams["dyeing"].get("/api/todo/dyeing").json()["waiting"]) == 1
