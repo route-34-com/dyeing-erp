@@ -6,3 +6,5 @@ backend/.env
 frontend/dist
 demo-video
 .playwright-mcp
+data/dev.db
+data/*.tmp
