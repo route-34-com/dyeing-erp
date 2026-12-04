@@ -9,3 +9,4 @@ __pycache__/
 data/dev.db
 data/*.tmp
 .superpowers/
+data/.jwt_secret

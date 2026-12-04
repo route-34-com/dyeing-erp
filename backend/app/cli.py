@@ -3,6 +3,8 @@ import json
 import sys
 from datetime import datetime, timedelta, timezone
 
+from app.api.auth import DEMO_PASSWORD
+from app.auth.passwords import hash_password
 from app.core.config import get_settings
 from app.core.database import get_engine, make_engine, write_transaction
 from app.db.mock import mark_built
@@ -53,8 +55,11 @@ def seed(engine=None) -> None:
             print("Already has data. Run `python -m app.cli erase` first.")
             return
         ids = {}
+        demo_hash = hash_password(DEMO_PASSWORD)
         for name, role in PEOPLE:
-            ids[name] = scalar(conn, "INSERT INTO people (name, role) VALUES (?, ?) RETURNING id", (name, role))
+            ids[name] = scalar(conn, "INSERT INTO people (name, role, username, email, password_hash, status) "
+                                     "VALUES (?, ?, ?, ?, ?, 'active') RETURNING id",
+                               (name, role, role, f"{role}@demo.local", demo_hash))
         now = datetime.now(timezone.utc)
         for lot_no, party, fabric, colour, kg, upto, ago, slow in LOTS:
             t = now - timedelta(hours=ago)

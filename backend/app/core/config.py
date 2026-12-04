@@ -15,6 +15,14 @@ class Settings(BaseSettings):
     port: int = 4700
     database_url: str = ""
     sqlite_path: Path | None = None
+    jwt_secret: str = ""
+    app_url: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_tls: str = "starttls"
     db_schema: str = "dye"
     data_dir: Path = ROOT_DIR / "data"
     cookie_secure: bool = False

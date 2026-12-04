@@ -1,0 +1,66 @@
+"""Fresh database per test (SQLite file by default, a throwaway Postgres schema when DATABASE_URL is Postgres)."""
+import os
+import tempfile
+from pathlib import Path
+
+os.environ["DB_SCHEMA"] = "dye_test"
+for key in ("SMTP_HOST", "SMTP_FROM", "SMTP_USER", "SMTP_PASSWORD", "APP_URL"):
+    os.environ[key] = ""
+LITE = not os.environ.get("DATABASE_URL", "").startswith("postgres")
+LITE_FILE = Path(tempfile.gettempdir()) / "dyeing_erp_test.db"
+if LITE:
+    os.environ["DATABASE_URL"] = f"sqlite:///{LITE_FILE.as_posix()}"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.auth.passwords import hash_password
+from app.core.database import get_engine, reset_engine
+from app.db.rows import run
+from app.factory import create_app
+
+TEAMS = ["stores", "lab", "dyeing", "finishing", "qc", "dispatch", "manager"]
+PASSWORD = "secret123"
+HASH = hash_password(PASSWORD)
+
+
+def wipe():
+    if LITE:
+        reset_engine()
+        LITE_FILE.unlink(missing_ok=True)
+        return
+    with get_engine().connect() as conn, conn.begin():
+        run(conn, "DROP SCHEMA IF EXISTS dye_test CASCADE")
+
+
+@pytest.fixture
+def app():
+    wipe()
+    application = create_app()
+    with TestClient(application):
+        with get_engine().connect() as conn, conn.begin():
+            for role in TEAMS:
+                run(conn, "INSERT INTO people (name, role, username, email, password_hash, status) "
+                          "VALUES (?, ?, ?, ?, ?, 'active')", (role.title(), role, role, f"{role}@test.local", HASH))
+        yield application
+    wipe()
+
+
+@pytest.fixture
+def login(app):
+    """Return a signed-in client for a team's account."""
+    clients = []
+
+    def make(role: str) -> TestClient:
+        client = TestClient(app)
+        r = client.post("/api/login", json={"username": role, "password": PASSWORD})
+        assert r.status_code == 200, r.text
+        clients.append(client)
+        return client
+
+    yield make
+
+
+@pytest.fixture
+def anon(app):
+    return TestClient(app)

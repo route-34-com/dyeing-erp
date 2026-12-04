@@ -5,3 +5,4 @@ alembic>=1.13
 psycopg[binary]>=3.2,<4
 pydantic-settings>=2.3
 reportlab>=4.2,<5
+pyjwt>=2.8,<3

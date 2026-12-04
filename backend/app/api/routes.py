@@ -16,19 +16,6 @@ def who(x_person: int | None = Header(default=None)) -> int:
     return x_person
 
 
-@router.post("/login")
-def login(body: dict = Body(...), conn: Connection = Depends(get_conn)):
-    """Dummy login for the prototype: sign in by role; username and password are not checked yet (even empty)."""
-    role = str(body.get("role") or "")
-    if role not in flow.ROLES:
-        raise HttpError(400, "Pick your role")
-    found = one(conn, "SELECT id, name, role FROM people WHERE active AND role = ? ORDER BY id LIMIT 1", (role,))
-    if found:
-        return found
-    pid = scalar(conn, "INSERT INTO people (name, role) VALUES (?, ?) RETURNING id", (flow.ROLES[role], role))
-    return {"id": pid, "name": flow.ROLES[role], "role": role}
-
-
 @router.get("/people")
 def people(conn: Connection = Depends(get_conn)):
     return rows(conn, "SELECT id, name, role FROM people WHERE active ORDER BY id")
