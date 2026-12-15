@@ -12,7 +12,7 @@ import { applyPalette } from '@/lib/palette'
 
 applyPalette()
 
-const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, staleTime: 3_000, retry: 1 } } })
+const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, staleTime: 3_000, gcTime: 30 * 60_000, retry: 1 } } })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

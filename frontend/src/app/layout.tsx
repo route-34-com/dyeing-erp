@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ClipboardList, History, LayoutDashboard, LogOut, SquareKanban, type LucideIcon, Menu, Pin, PinOff, Settings, TriangleAlert, Users } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
 import { Brand, Mark } from '@/components/shared/brand'
@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { api } from '@/lib/api'
 import { useStages } from '@/lib/hooks'
 import { can, homeFor, useMeQuery, useSignOut } from '@/lib/me'
+import { usePreload } from '@/lib/records'
 import { FLOOR_TEAMS, officePages, ROLE_ICON } from '@/lib/roles'
 import type { Board, Me, Role, Todo } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -17,6 +18,9 @@ import { Loading } from '@/components/ui/spinner'
 type Item = { to: string; label: string; icon: LucideIcon; count?: number; late?: number }
 
 const CARD_PAGES = [/^\/board/, /^\/my/, /^\/people\//]
+
+/** The person's own browser text size in pixels: 16 unless they chose larger or smaller text. */
+const TEXT_SIZE = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
 /**
  * Card pages (board, team lists) scale with the window by shrinking the root font size, which drag-and-drop measures
@@ -29,7 +33,7 @@ function useCardScale(pathname: string) {
     if (!card) return
     const update = () => {
       const w = window.innerWidth
-      setScale(w < 1024 ? 1 : Math.min(1, Math.max(13, 0.0047 * w + 6) / 16))
+      setScale(w < 64 * TEXT_SIZE ? 1 : Math.min(1, Math.max(13, 0.0047 * w + 6) / TEXT_SIZE))
     }
     update()
     window.addEventListener('resize', update)
@@ -37,7 +41,7 @@ function useCardScale(pathname: string) {
   }, [card])
   const value = card ? scale : 1
   useEffect(() => {
-    document.documentElement.style.fontSize = value === 1 ? '' : `${16 * value}px`
+    document.documentElement.style.fontSize = value === 1 ? '' : `${TEXT_SIZE * value}px`
     return () => { document.documentElement.style.fontSize = '' }
   }, [value])
   return value
@@ -53,11 +57,12 @@ export function Layout() {
   const [peek, setPeek] = useState(false)
   const setPinned = (p: boolean) => { localStorage.setItem('dye.sidebar.pinned', String(p)); setPinnedState(p); setPeek(false) }
   const wide = pinned || peek
+  usePreload(me)
   if (isLoading) return <Loading className="min-h-svh" />
   if (!me) return <Navigate to="/" replace />
   if (!can(me, 'board.view')) return <WorkerLayout me={me} keep={keep} />
   return (
-    <div className={cn('min-h-svh lg:grid', pinned ? 'lg:grid-cols-[280px_1fr]' : 'lg:grid-cols-[72px_1fr]')}>
+    <div className="min-h-svh lg:grid lg:grid-cols-[var(--menu)_1fr]" style={{ '--menu': `${(pinned ? 17.5 : 4.5) / scale}rem` } as CSSProperties}>
       <aside className="sticky top-0 z-30 hidden h-screen lg:block" onMouseEnter={() => !pinned && setPeek(true)} onMouseLeave={() => setPeek(false)}>
         <div style={keep} className={cn('absolute inset-y-0 left-0 overflow-hidden transition-[width] duration-200', wide ? 'w-[17.5rem]' : 'w-[4.5rem]', peek && 'shadow-2xl')}>
           <Sidebar me={me} compact={!wide} pinned={pinned} onPin={setPinned} />
@@ -87,7 +92,7 @@ function WorkerLayout({ me, keep }: { me: Me; keep?: { zoom: number } }) {
   const { data: todo } = useQuery({ queryKey: ['todo', me.role], queryFn: () => api.get<Todo>(`/api/todo/${me.role}`), refetchInterval: 10_000, enabled: can(me, 'lists.view_own') })
   const pages = [...(can(me, 'lists.view_own') ? [{ to: '/my', label: 'My work', icon: ClipboardList }] : []), ...officePages(me)]
   const late = todo ? [...todo.waiting, ...todo.in_progress].filter((l) => l.late).length : 0
-  const team = st?.roles[me.role] ?? me.role
+  const team = st?.roles[me.role] ?? '…'
   return (
     <div className="min-h-svh">
       <header style={keep} className="sticky top-0 z-20 bg-sidebar text-white">
@@ -149,7 +154,7 @@ function Sidebar({ me, onPick, compact = false, pinned, onPin }: { me: Me; onPic
     groups.push({ title: 'Orders & recipes', items: officePages(me) })
     groups.push({ title: 'Production', items: FLOOR_TEAMS.map((r) => {
       const here = teamLots(r)
-      return { to: `/people/${r}`, label: st?.roles[r] ?? r, icon: ROLE_ICON[r], count: here?.length, late: here?.filter((l) => l.late).length }
+      return { to: `/people/${r}`, label: st?.roles[r] ?? '…', icon: ROLE_ICON[r], count: here?.length, late: here?.filter((l) => l.late).length }
     }) })
   } else {
     groups.push({ title: 'Work', items: [{ to: '/my', label: 'My work', icon: ClipboardList }] })
@@ -199,7 +204,7 @@ function Sidebar({ me, onPick, compact = false, pinned, onPin }: { me: Me; onPic
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sidebar-accent text-base font-semibold text-white">{me.name.trim().charAt(0).toUpperCase()}</span>
         <span className={cn('min-w-0 flex-1 leading-tight', compact && 'invisible')}>
           <span className="block truncate font-medium text-white">{me.name}</span>
-          <span className="block truncate text-sm text-white/70">{st?.roles[me.role] ?? me.role}</span>
+          <span className="block truncate text-sm text-white/70">{st?.roles[me.role] ?? '…'}</span>
         </span>
         <button type="button" onClick={signOut} aria-label="Sign out" title="Sign out" className="grid size-9 place-items-center rounded-lg text-white hover:bg-sidebar-accent"><LogOut className="size-5" /></button>
       </div>

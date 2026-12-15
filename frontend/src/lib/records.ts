@@ -1,14 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { toast } from 'sonner'
 
 import type { Choice } from '@/components/shared/picker'
 import { api } from '@/lib/api'
-import type { Bath, GreyInward, LabRecipe, ListKind, Named, Order, Recipe } from '@/lib/types'
+import { can } from '@/lib/me'
+import type { Bath, GreyInward, LabRecipe, ListKind, Me, Named, Order, Recipe } from '@/lib/types'
 
 type Tables = { orders: Order; inwards: GreyInward; labs: LabRecipe; recipes: Recipe }
 
 export const useRecords = <K extends keyof Tables>(kind: K, enabled = true) =>
   useQuery({ queryKey: [kind], queryFn: () => api.get<Tables[K][]>(`/api/${kind}`), refetchInterval: 30_000, enabled })
+
+/** Fetch the office pages' lists in the background after sign-in, so those pages open with their data ready. */
+export function usePreload(me: Me | null | undefined) {
+  const qc = useQueryClient()
+  useEffect(() => {
+    if (!me) return
+    for (const kind of ['orders', 'inwards', 'labs', 'recipes'] as const)
+      if (can(me, `${kind}.view`)) qc.prefetchQuery({ queryKey: [kind], queryFn: () => api.get(`/api/${kind}`), staleTime: 30_000 })
+  }, [me, qc])
+}
 
 export const useNames = (kind: ListKind, enabled = true) =>
   useQuery({ queryKey: ['masters', kind], queryFn: () => api.get<Named[]>(`/api/masters/${kind}`), enabled })
