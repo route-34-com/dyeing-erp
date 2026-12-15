@@ -11,11 +11,13 @@ import { Stat } from '@/components/shared/stat'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { DoneDialog, NewLotDialog } from '@/features/forms'
+import { DoneDialog } from '@/features/forms'
 import { LotCard, Swatch } from '@/features/lot-card'
+import { PlanDialog } from '@/features/plan'
 import { api } from '@/lib/api'
 import { hoursText, timeText, useStages } from '@/lib/hooks'
-import { useMe } from '@/lib/me'
+import { can, homeFor, useMe } from '@/lib/me'
+import { FLOOR_TEAMS } from '@/lib/roles'
 import type { OpenLot, Role, Todo } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Spinner } from '@/components/ui/spinner'
@@ -30,11 +32,11 @@ export function MyWorkPage() {
   const role = (params.role ?? me?.role) as Role | undefined
   const { data: st } = useStages()
   const { data } = useQuery({
-    queryKey: ['todo', role], enabled: !!role && role !== 'manager',
+    queryKey: ['todo', role], enabled: !!role && FLOOR_TEAMS.includes(role),
     queryFn: () => api.get<Todo>(`/api/todo/${role}`), refetchInterval: 10_000,
   })
   const [doing, setDoing] = useState<OpenLot | null>(null)
-  const [newLot, setNewLot] = useState(false)
+  const [planning, setPlanning] = useState(false)
   const [tab, setTab] = useState<Col>('waiting')
   const [focus, setFocus] = useState<Focus>(null)
   const [dragging, setDragging] = useState<OpenLot | null>(null)
@@ -46,7 +48,7 @@ export function MyWorkPage() {
     onError: (e: Error) => toast.error(e.message),
   })
   if (!me) return <Navigate to="/" replace />
-  if (!role || role === 'manager') return <Navigate to="/board" replace />
+  if (!role || !FLOOR_TEAMS.includes(role)) return <Navigate to={homeFor(me)} replace />
 
   const open = [...(data?.waiting ?? []), ...(data?.in_progress ?? [])]
   const findLot = (id: unknown) => open.find((l) => String(l.id) === String(id))
@@ -69,7 +71,7 @@ export function MyWorkPage() {
   const cols: Record<Col, ReactNode> = {
     waiting: (
       <Column id="waiting" title="Waiting" count={data?.waiting.length} focus={focus} onPick={pick}
-        empty="Nothing waiting. New lots appear here by themselves.">
+        empty="Nothing waiting. New batches appear here by themselves.">
         {data?.waiting.map((lot) => (
           <div key={lot.id} className={cn('transition', fade(lot))}>
             <Draggable id={String(lot.id)}><LotCard lot={lot}>
@@ -84,7 +86,7 @@ export function MyWorkPage() {
     ),
     in_progress: (
       <Column id="in_progress" title="In progress" count={data?.in_progress.length} focus={focus} onPick={pick}
-        empty="Press Start on a lot — or drag it here — when you pick it up.">
+        empty="Press Start on a batch, or drag it here, when you pick it up.">
         {data?.in_progress.map((lot) => (
           <div key={lot.id} className={cn('transition', fade(lot))}>
             <Draggable id={String(lot.id)}><LotCard lot={lot}>
@@ -97,14 +99,14 @@ export function MyWorkPage() {
     ),
     done: (
       <Column id="done" title="Done today" count={data?.done_today.length} focus={focus} onPick={pick}
-        empty="Lots you finish today show here. Drop a card here to finish it.">
+        empty="Batches you finish today show here. Drop a card here to finish it.">
         {data?.done_today.map((d) => (
           <Link key={`${d.id}-${d.finished_at}`} to={`/lots/${d.id}`}
             className={cn('flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-sm shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md', focus === 'late' && !d.late && 'opacity-35')}>
             <Swatch colour={d.colour} />
             <span className="min-w-0 flex-1">
               <span className="font-medium">{d.lot_no}</span> <span className="text-muted-foreground">· {d.colour}</span>
-              {d.result === 'fail' && <span className="font-medium text-destructive"> · failed QC</span>}
+              {d.result === 'fail' && <span className="font-medium text-destructive"> · failed</span>}
               <span className="block text-xs text-muted-foreground">{timeText(d.finished_at)}</span>
             </span>
             <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums', d.late ? 'bg-destructive/10 font-semibold text-destructive' : 'bg-success/10 text-success')}>
@@ -118,8 +120,8 @@ export function MyWorkPage() {
 
   return (
     <Page title={st?.roles[role] ?? ''}
-      description={<>{viewing ? 'Team list' : 'My work'}{stageNames && ` · ${stageNames}`}. Press <b className="text-foreground">Start</b> when you pick a lot up and <b className="text-foreground">Done</b> when it is finished. It goes to the next team by itself.</>}
-      actions={role === 'stores' && <Button size="lg" className="h-11 text-base" onClick={() => setNewLot(true)}><Plus />New lot</Button>}>
+      description={<>{viewing ? 'Team list' : 'My work'}{stageNames && ` · ${stageNames}`}. Press <b className="text-foreground">Start</b> when you pick a batch up and <b className="text-foreground">Done</b> when it is finished. It goes to the next team by itself.</>}
+      actions={role === 'dyeing' && can(me, 'lots.create') && <Button size="lg" className="h-11 text-base" onClick={() => setPlanning(true)}><Plus />Plan batch</Button>}>
       {data ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Waiting" value={data.waiting.length} active={focus === 'waiting'} onClick={() => pick('waiting')} />
@@ -130,7 +132,7 @@ export function MyWorkPage() {
       ) : <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[74px] rounded-xl" />)}</div>}
       {focus && (
         <div className="-mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-          <span>{focus === 'late' ? 'Lots past their target time are outlined.' : 'One column highlighted.'}</span>
+          <span>{focus === 'late' ? 'Batches past their target time are outlined.' : 'One column highlighted.'}</span>
           <Button variant="ghost" size="sm" onClick={() => setFocus(null)}><X />Show all</Button>
         </div>
       )}
@@ -152,7 +154,7 @@ export function MyWorkPage() {
       </DndContext>
 
       {doing && <DoneDialog lot={doing} onClose={() => setDoing(null)} />}
-      {newLot && <NewLotDialog onClose={() => setNewLot(false)} />}
+      {planning && <PlanDialog onClose={() => setPlanning(false)} />}
     </Page>
   )
 }
