@@ -12,3 +12,4 @@ data/*.tmp
 data/.jwt_secret
 demo-video/.venv/
 demo-video/out/
+demo-video/pitch/.fenrir-cache/

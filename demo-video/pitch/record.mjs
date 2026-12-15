@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const require = createRequire(path.resolve('package.json'))
 const { chromium, request } = require('@playwright/test')
@@ -14,6 +15,8 @@ const APP = 'http://127.0.0.1:4700'
 const STAGE = 'http://127.0.0.1:4800/demo-video/pitch'
 const DUR = JSON.parse(fs.readFileSync(path.join(OUT, 'audio', 'durations.json'), 'utf8'))
 const GREEN = 'rgb(12 60 58 / .9)'
+const SHORT = !!process.env.SHORT   // short cut: team montage on desktop, quicker phones
+const TYPE_MS = SHORT ? 18 : 45
 
 const cursorScript = ({ green }) => {
   addEventListener('DOMContentLoaded', () => {
@@ -74,7 +77,7 @@ async function rig(viewport, scale) {
   }
   async function type(loc, text, { touch = false } = {}) {
     if (touch) await tap(loc, 150); else await click(loc, { after: 150 })
-    await loc.pressSequentially(text, { delay: 45 }); await wait(220)
+    await loc.pressSequentially(text, { delay: TYPE_MS }); await wait(SHORT ? 120 : 220)
   }
   async function scrollBy(dy, ms = 900) {
     const steps = Math.round(ms / 16)
@@ -181,7 +184,7 @@ const card = (f, lotNo) => f.locator('div.overflow-hidden.rounded-lg.border').fi
 const pick = async (s, f, id, option) => { await s.tap(f.locator(`#${id}`), 400); await s.tap(f.getByRole('option', { name: option, exact: true }), 400) }
 
 try {
-  fs.writeFileSync(path.join(path.dirname(new URL(import.meta.url).pathname.slice(1)), 'blank.html'), '<body style="margin:0;background:#072826"></body>')
+  fs.writeFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'blank.html'), '<body style="margin:0;background:#072826"></body>')
   await slide('01-title', 'title')
   await slide('02-flow', 'flow')
 
@@ -189,12 +192,38 @@ try {
   const m = await rig({ width: 1440, height: 810 }, 4 / 3)
   const P = m.page
   await P.goto(APP + '/'); await P.waitForTimeout(800)
+  if (SHORT) {
+    const SEG = JSON.parse(process.env.TEAM_SEG)   // start second of each team's sentence in the narration
+    const ROLES = ['stores', 'lab', 'dyeing', 'finishing', 'qc', 'dispatch']
+    const signIn = async (u) => { await P.request.post(APP + '/api/login', { data: { username: u, password: 'demo1234' } }) }
+    await signIn('stores'); await P.goto(APP + '/my'); await P.waitForTimeout(900)
+    await scene('00-teams', P, async () => {
+      const t0 = Date.now()
+      for (const [i, role] of ROLES.entries()) {
+        if (i > 0) {
+          const at = SEG[i] * 1000 + 350 - (Date.now() - t0)
+          if (at > 0) await m.wait(at)
+          await signIn(role); await P.goto(APP + '/my'); await P.waitForLoadState('networkidle')
+        }
+        const c = P.locator('main a[href^="/lots/"]').first()
+        const b = await c.boundingBox({ timeout: 2000 }).catch(() => null)
+        if (b) await m.moveTo(b.x + b.width / 2, b.y + b.height / 2, 700)
+      }
+    })
+    await signIn('manager'); await P.goto(APP + '/dashboard'); await P.waitForTimeout(1200)
+  } else
+  if (!SHORT && ONLY && !ONLY.has('03-dashboard')) {   // signed in off camera when the dashboard scene is skipped
+    await P.locator('#username').fill('manager'); await P.locator('#password').fill('demo1234')
+    await P.getByRole('button', { name: /^Sign in/ }).click(); await P.waitForURL(/dashboard/)
+  }
   await scene('03-dashboard', P, async () => {
-    const t0 = Date.now()
-    await m.type(P.locator('#username'), 'manager')
-    await m.type(P.locator('#password'), 'demo1234')
-    await m.click(P.getByRole('button', { name: /^Sign in/ }), { after: 1800 })
-    console.log('sign-in took', Date.now() - t0)
+    if (!SHORT) {
+      const t0 = Date.now()
+      await m.type(P.locator('#username'), 'manager')
+      await m.type(P.locator('#password'), 'demo1234')
+      await m.click(P.getByRole('button', { name: /^Sign in/ }), { after: 1800 })
+      console.log('sign-in took', Date.now() - t0)
+    }
     for (const label of ['On the floor', 'Past target', 'Being re-dyed', 'Steps done today', 'Dispatched · 7 days', 'Lead time · 30 days', 'QC first pass']) {
       const t = Date.now()
       await m.point(P.locator('main').getByText(label, { exact: true }).first(), 420); await m.wait(600)
@@ -243,10 +272,13 @@ try {
     await m.scrollBy(-900, 1000)
   })
 
+  const PHONES = ['09-floor', '10-stores', '11-lab', '12-dyeing', '13-qc-fail', '14-dispatch']
+  let lotNo = null
+  if (!ONLY || PHONES.some((id) => ONLY.has(id))) {
   // ---- teams on phones: one new lot, start to finish
   await slide('09-floor', 'floor')
   const stores = await phone('stores')
-  let lotNo, lotId
+  let lotId
   await scene('10-stores', stores.page, async () => {
     await stores.open()
     const { f } = stores
@@ -282,6 +314,7 @@ try {
     await pick(lab, f, 'f-shade', 'Matched first time')
     await lab.tap(f.getByRole('dialog').getByRole('button', { name: /Done · send on/ }), 1400)
   })
+  if (ONLY && !ONLY.has('11-lab')) await (await as('lab')).post(`/api/lots/${lotId}/done`, { data: { recipe_no: 'RC-342', shade: 'Matched first time' } })
   const dye = await phone('dyeing')
   await scene('12-dyeing', dye.page, async () => {
     await dye.open()
@@ -293,6 +326,7 @@ try {
     await dye.type(f.locator('#f-program'), '60°C reactive', { touch: true })
     await dye.tap(f.getByRole('dialog').getByRole('button', { name: /Done · send on/ }), 1400)
   })
+  if (ONLY && !ONLY.has('12-dyeing')) { const d = await as('dyeing'); await d.post(`/api/lots/${lotId}/start`); await d.post(`/api/lots/${lotId}/done`, { data: { machine: 'Soft-flow 2', program: '60°C reactive' } }) }
   await (await as('finishing')).post(`/api/lots/${lotId}/done`, { data: { process: 'Stenter + Compactor', finished_m: '1840' } })
   const qc = await phone('qc')
   await scene('13-qc-fail', qc.page, async () => {
@@ -317,6 +351,8 @@ try {
     await disp.tap(f.getByRole('dialog').getByRole('button', { name: /Done · send on/ }), 1800)
   })
 
+  }
+
   // ---- manager control
   await P.goto(APP + '/dashboard'); await P.waitForTimeout(1200)
   await scene('15-users', P, async () => {
@@ -335,14 +371,14 @@ try {
   await slide('16-email', 'email')
   await scene('17-audit', P, async () => {
     await m.click(P.getByRole('link', { name: 'Audit Trail' }), { after: 1800 })
-    await m.type(P.getByPlaceholder(/Lot no/), lotNo)
+    if (lotNo) await m.type(P.getByPlaceholder(/Lot no/), lotNo)
     await m.wait(1800)
     await m.scrollBy(380, 1500); await m.wait(2200)
     await m.scrollBy(-600, 900)
     await m.point(P.locator('main').getByText('Export CSV').first(), 700); await m.wait(1000)
   })
   await scene('18-report', P, async () => {
-    await m.click(P.getByRole('link', { name: /^Late report/ }), { after: 1800 })
+    await m.click(P.getByRole('link', { name: /^Late report/ }).first(), { after: 1800 })
     await m.click(P.getByRole('tab', { name: '30 days' }), { after: 1600 })
     await m.scrollBy(360, 1300); await m.wait(1800); await m.scrollBy(-400, 800)
     await m.click(P.getByRole('link', { name: 'Settings' }), { after: 1500 })

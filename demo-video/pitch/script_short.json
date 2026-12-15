@@ -1,0 +1,46 @@
+[
+ {
+  "id": "00-teams",
+  "kind": "desktop",
+  "text": "Every team gets its own simple screen. Stores registers the grey fabric. The lab sets the shade recipe. Dyeing runs the machines. Finishing gets it ready. Quality check passes it, or sends it back. And dispatch packs and ships. Each team sees only its own work, and pressing Done sends the lot to the next team."
+ },
+ {
+  "id": "03-dashboard",
+  "kind": "desktop",
+  "text": "The manager starts on the dashboard. Lots on the floor, what is running late, re-dyes, dispatches and lead time, all at a glance."
+ },
+ {
+  "id": "05-board",
+  "kind": "desktop",
+  "text": "The floor board shows every lot right where it is. Each card has its colour, its weight and a time bar against the target. One click highlights everything that is late."
+ },
+ {
+  "id": "07-move",
+  "kind": "desktop",
+  "text": "If plans change, the manager just drags a lot to another stage and adds a reason. That team sees it straight away."
+ },
+ {
+  "id": "10-stores",
+  "kind": "phone",
+  "role": "stores",
+  "text": "On the floor, teams work from their phones. Stores registers the grey fabric, and the lot number is given automatically. Start, Done, and it goes to the lab."
+ },
+ {
+  "id": "13-qc-fail",
+  "kind": "phone",
+  "role": "qc",
+  "text": "Quality check passes or fails every lot. If the shade is off, it goes straight back to dyeing, with the reason."
+ },
+ {
+  "id": "14-dispatch",
+  "kind": "phone",
+  "role": "dispatch",
+  "text": "Once it passes, dispatch enters the challan and the vehicle number, and the lot is closed."
+ },
+ {
+  "id": "20-close",
+  "kind": "slide",
+  "slide": "close",
+  "text": "Emsworth Dye House E R P. Built by Route thirty-four Solutions."
+ }
+]
