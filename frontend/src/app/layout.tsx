@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ClipboardList, History, LayoutDashboard, LogOut, SquareKanban, type LucideIcon, Menu, Pin, PinOff, Settings, TriangleAlert, Users } from 'lucide-react'
-import { type CSSProperties, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
 import { Brand, Mark } from '@/components/shared/brand'
@@ -17,42 +17,10 @@ import { Loading } from '@/components/ui/spinner'
 
 type Item = { to: string; label: string; icon: LucideIcon; count?: number; late?: number }
 
-const CARD_PAGES = [/^\/board/, /^\/my/, /^\/people\//]
-
-/** The person's own browser text size in pixels: 16 unless they chose larger or smaller text. */
-const TEXT_SIZE = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-
-/**
- * Card pages (board, team lists) scale with the window by shrinking the root font size, which drag-and-drop measures
- * correctly (CSS zoom broke it). Returns the factor so fixed chrome (sidebar, top bar) can stay its normal size.
- */
-function useCardScale(pathname: string) {
-  const card = CARD_PAGES.some((r) => r.test(pathname))
-  const [scale, setScale] = useState(1)
-  useEffect(() => {
-    if (!card) return
-    const update = () => {
-      const w = window.innerWidth
-      setScale(w < 64 * TEXT_SIZE ? 1 : Math.min(1, Math.max(13, 0.0047 * w + 6) / TEXT_SIZE))
-    }
-    update()
-    window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
-  }, [card])
-  const value = card ? scale : 1
-  useEffect(() => {
-    document.documentElement.style.fontSize = value === 1 ? '' : `${TEXT_SIZE * value}px`
-    return () => { document.documentElement.style.fontSize = '' }
-  }, [value])
-  return value
-}
-
 export function Layout() {
   const { data: me, isLoading } = useMeQuery()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
-  const scale = useCardScale(pathname)
-  const keep = scale !== 1 ? { zoom: 1 / scale } : undefined
   const [pinned, setPinnedState] = useState(() => localStorage.getItem('dye.sidebar.pinned') !== 'false')
   const [peek, setPeek] = useState(false)
   const setPinned = (p: boolean) => { localStorage.setItem('dye.sidebar.pinned', String(p)); setPinnedState(p); setPeek(false) }
@@ -60,11 +28,11 @@ export function Layout() {
   usePreload(me)
   if (isLoading) return <Loading className="min-h-svh" />
   if (!me) return <Navigate to="/" replace />
-  if (!can(me, 'board.view')) return <WorkerLayout me={me} keep={keep} />
+  if (!can(me, 'board.view')) return <WorkerLayout me={me} />
   return (
-    <div className="min-h-svh lg:grid lg:grid-cols-[var(--menu)_1fr]" style={{ '--menu': `${(pinned ? 17.5 : 4.5) / scale}rem` } as CSSProperties}>
+    <div className={cn('min-h-svh lg:grid', pinned ? 'lg:grid-cols-[17.5rem_1fr]' : 'lg:grid-cols-[4.5rem_1fr]')}>
       <aside className="sticky top-0 z-30 hidden h-screen lg:block" onMouseEnter={() => !pinned && setPeek(true)} onMouseLeave={() => setPeek(false)}>
-        <div style={keep} className={cn('absolute inset-y-0 left-0 overflow-hidden transition-[width] duration-200', wide ? 'w-[17.5rem]' : 'w-[4.5rem]', peek && 'shadow-2xl')}>
+        <div className={cn('absolute inset-y-0 left-0 overflow-hidden transition-[width] duration-200', wide ? 'w-[17.5rem]' : 'w-[4.5rem]', peek && 'shadow-2xl')}>
           <Sidebar me={me} compact={!wide} pinned={pinned} onPin={setPinned} />
         </div>
       </aside>
@@ -79,15 +47,16 @@ export function Layout() {
         </SheetContent>
       </Sheet>
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-        <div className="mx-auto max-w-[1500px]"><Outlet /></div>
+        <div key={pathname} className="mx-auto max-w-[1500px] animate-in duration-200 fade-in"><Outlet /></div>
       </main>
     </div>
   )
 }
 
 /** Team accounts use a few screens, so a slim top bar replaces the sidebar and the work gets the full width. */
-function WorkerLayout({ me, keep }: { me: Me; keep?: { zoom: number } }) {
+function WorkerLayout({ me }: { me: Me }) {
   const signOut = useSignOut()
+  const { pathname } = useLocation()
   const { data: st } = useStages()
   const { data: todo } = useQuery({ queryKey: ['todo', me.role], queryFn: () => api.get<Todo>(`/api/todo/${me.role}`), refetchInterval: 10_000, enabled: can(me, 'lists.view_own') })
   const pages = [...(can(me, 'lists.view_own') ? [{ to: '/my', label: 'My work', icon: ClipboardList }] : []), ...officePages(me)]
@@ -95,7 +64,7 @@ function WorkerLayout({ me, keep }: { me: Me; keep?: { zoom: number } }) {
   const team = st?.roles[me.role] ?? '…'
   return (
     <div className="min-h-svh">
-      <header style={keep} className="sticky top-0 z-20 bg-sidebar text-white">
+      <header className="sticky top-0 z-20 bg-sidebar text-white">
         <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-10">
           <NavLink to={homeFor(me)} aria-label="Home">
             <Mark className="size-10 sm:hidden" /><Brand className="hidden sm:flex" />
@@ -131,7 +100,7 @@ function WorkerLayout({ me, keep }: { me: Me; keep?: { zoom: number } }) {
         )}
       </header>
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-        <div className="mx-auto max-w-[1500px]"><Outlet /></div>
+        <div key={pathname} className="mx-auto max-w-[1500px] animate-in duration-200 fade-in"><Outlet /></div>
       </main>
     </div>
   )
