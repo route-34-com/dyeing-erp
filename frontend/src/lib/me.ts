@@ -22,7 +22,7 @@ export function can(me: Me | null, permission: string) {
   return !!me?.permissions[permission]
 }
 
-export const homeFor = (me: Me) => (me.permissions['dashboard.view'] ? '/dashboard' : '/my')
+export const homeFor = ({ permissions: p }: Me) => (p['dashboard.view'] ? '/dashboard' : p['lists.view_own'] ? '/my' : p['labs.edit'] ? '/labs' : '/orders')
 
 export function useSignOut() {
   const qc = useQueryClient()

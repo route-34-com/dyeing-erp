@@ -27,7 +27,7 @@ export function Dropdown({ value, onChange, options, blank, placeholder = 'Selec
   return (
     <Select items={items} value={current} disabled={disabled}
       onValueChange={(next) => onChange(next === null || next === undefined || next === BLANK ? '' : String(next))}>
-      <SelectTrigger id={id} aria-label={ariaLabel} size={size} className={cn('w-full min-w-0 bg-background', className)}>
+      <SelectTrigger id={id} aria-label={ariaLabel} size={size} className={cn('w-full min-w-0 bg-card data-[size=default]:h-9', className)}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} className="max-h-72">

@@ -1,15 +1,20 @@
-import { Droplets, FlaskConical, LayoutDashboard, type LucideIcon, PackageOpen, ShieldCheck, Truck, Wind } from 'lucide-react'
+import { BookOpen, Droplets, FlaskConical, LayoutDashboard, ListTree, type LucideIcon, PackageOpen, ReceiptText, Scissors, ShieldCheck, ShoppingCart, Truck, Wind } from 'lucide-react'
 
-import type { Role } from '@/lib/types'
+import { can } from '@/lib/me'
+import type { Me, Role } from '@/lib/types'
 
 export const ROLE_ICON: Record<Role, LucideIcon> = {
-  stores: PackageOpen, lab: FlaskConical, dyeing: Droplets, finishing: Wind, qc: ShieldCheck, dispatch: Truck,
+  office: ReceiptText, lab: FlaskConical, dyeing: Droplets, finishing: Wind, cropping: Scissors, qc: ShieldCheck, dispatch: Truck,
   manager: LayoutDashboard,
 }
 
-export const ROLE_HINT: Record<Role, string> = {
-  stores: 'Grey fabric in', lab: 'Shade & recipe', dyeing: 'Machines', finishing: 'Stenter · compactor',
-  qc: 'Pass or re-dye', dispatch: 'Pack & send', manager: 'Sees everything',
-}
+export const FLOOR_TEAMS: Role[] = ['dyeing', 'finishing', 'cropping', 'qc', 'dispatch']
 
-export const ROLE_ORDER: Role[] = ['stores', 'lab', 'dyeing', 'finishing', 'qc', 'dispatch', 'manager']
+const OFFICE_PAGES: [string, string, string, LucideIcon][] = [
+  ['orders.view', '/orders', 'Sales orders', ShoppingCart], ['inwards.view', '/grey', 'Grey inward', PackageOpen],
+  ['labs.view', '/labs', 'Lab recipes', FlaskConical], ['recipes.view', '/recipes', 'Recipe master', BookOpen],
+  ['masters.edit', '/lists', 'Lists', ListTree],
+]
+
+/** The order, grey, lab and recipe pages this person's team may open. */
+export const officePages = (me: Me) => OFFICE_PAGES.filter(([permission]) => can(me, permission)).map(([, to, label, icon]) => ({ to, label, icon }))
