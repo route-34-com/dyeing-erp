@@ -28,6 +28,14 @@ def record(conn: Connection, person: dict | int | None, action: str, entity: str
          ip or ""))
 
 
+def record_refused(*entry) -> None:
+    """Write an entry in its own transaction, so it stays when the request is then refused and rolled back."""
+    from app.core.database import write_transaction
+
+    with write_transaction() as conn:
+        record(conn, *entry)
+
+
 def record_denied(request, message: str) -> None:
     """Log a refused attempt (another team's lot, a manager page, a write while signed out)."""
     from app.auth.sessions import client_ip, session_person

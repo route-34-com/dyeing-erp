@@ -11,7 +11,7 @@ from app.core.errors import HttpError
 from app.db.rows import execute, one, rows, scalar
 from app.flow import ROLES
 from app.services import tokens
-from app.services.audit import record
+from app.services.audit import record, record_refused
 from app.services.permissions import access_lines
 from app.services.email_templates import invite_email, reset_email
 from app.services.mailer import MailError, email_status, send_mail
@@ -176,7 +176,7 @@ def remove(conn: Connection, person_id: int, actor: dict) -> None:
 def invite_details(conn: Connection, token, ip: str = "") -> dict:
     found = tokens.peek(conn, token, "invite")
     if not found:
-        record(conn, None, "user.invite_link_invalid", None, None, "", {}, ip)
+        record_refused(None, "user.invite_link_invalid", None, None, "", {}, ip)
         raise HttpError(400, tokens.EXPIRED)
     record(conn, None, "user.invite_opened", "person", found["id"], found["name"], {"email": found["email"]}, ip)
     return {"email": found["email"], "name": found["name"], "role": found["role"], "team": ROLES[found["role"]],
