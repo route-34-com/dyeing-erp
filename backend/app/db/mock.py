@@ -6,7 +6,10 @@ from contextlib import closing
 from pathlib import Path
 
 STAMPS = {"lots": ["created_at", "closed_at"], "steps": ["entered_at", "started_at", "finished_at"],
-          "audit_log": ["at"], "people": ["created_at", "last_login_at"]}
+          "audit_log": ["at"], "people": ["created_at", "last_login_at"],
+          "sales_orders": ["created_at"], "grey_inwards": ["created_at"], "lab_recipes": ["created_at"], "recipes": ["created_at"]}
+DAYS = {"lots": ["due_date"], "sales_orders": ["order_date", "delivery_date"], "grey_inwards": ["inward_date"],
+        "lab_recipes": ["lab_date", "delivery_date"], "recipes": ["recipe_date"]}
 
 
 def mark_built(path: Path) -> None:
@@ -30,7 +33,9 @@ def ensure_working_copy(mock: Path, working: Path) -> None:
                 for column in columns:
                     db.execute(f"UPDATE {table} SET {column} = strftime('%Y-%m-%dT%H:%M:%fZ', {column}, ?) "
                                f"WHERE {column} IS NOT NULL", (f"{seconds:+d} seconds",))
-            db.execute("UPDATE lots SET due_date = date(due_date, ?) WHERE due_date IS NOT NULL",
-                       (f"{seconds // 86400:+d} days",))
+            for table, columns in DAYS.items():
+                for column in columns:
+                    db.execute(f"UPDATE {table} SET {column} = date({column}, ?) WHERE {column} IS NOT NULL",
+                               (f"{seconds // 86400:+d} days",))
             db.execute("PRAGMA user_version = 0")
     temp.replace(working)

@@ -4,49 +4,43 @@ import json
 from sqlalchemy import Connection
 
 from app.core.errors import HttpError
-from app.core.values import iso_date, number
+from app.core.values import number
 from app.db.dialect import Sql
 from app.db.rows import marks, one, rows, run, scalar
 from app.services.audit import record
 
 ROLES = {
-    "stores": "Stores", "lab": "Lab", "dyeing": "Dyeing", "finishing": "Finishing",
-    "qc": "Quality check", "dispatch": "Dispatch", "manager": "Manager",
+    "office": "Office", "lab": "Lab", "dyeing": "Dyeing", "finishing": "Hydro & dryer", "cropping": "Cropping",
+    "qc": "Checking", "dispatch": "Packing & delivery", "manager": "Manager",
 }
+OPERATOR = {"key": "operator", "label": "Operator", "list": "operators"}
 
-# What each role fills when it presses Done. Only its own stage's fields.
 FORMS: dict[str, list[dict]] = {
-    "inward": [
-        {"key": "weighed_kg", "label": "Weighed (kg)", "type": "number", "required": True},
-        {"key": "rolls", "label": "Rolls", "type": "number", "whole": True},
-        {"key": "rack", "label": "Rack / place"},
-    ],
-    "lab": [
-        {"key": "recipe_no", "label": "Recipe no.", "required": True},
-        {"key": "shade", "label": "Shade", "type": "select", "required": True,
-         "options": ["Matched first time", "Matched after correction"]},
-        {"key": "dyes", "label": "Dyes & chemicals", "type": "textarea"},
-    ],
     "dyeing": [
-        {"key": "machine", "label": "Machine", "type": "select", "required": True,
-         "options": ["Soft-flow 1", "Soft-flow 2", "Jet 1", "Jet 2", "Jigger 1"]},
-        {"key": "program", "label": "Program / temperature"},
+        {**OPERATOR, "label": "Machine operator", "required": True},
+        {"key": "loading_kg", "label": "Loading weight (kg)", "type": "number", "required": True},
     ],
-    "finishing": [
-        {"key": "process", "label": "Process", "type": "select", "required": True,
-         "options": ["Stenter", "Compactor", "Stenter + Compactor"]},
-        {"key": "finished_m", "label": "Finished metres", "type": "number"},
+    "hydro": [OPERATOR],
+    "dryer": [OPERATOR, {"key": "dry_kg", "label": "Dry weight (kg)", "type": "number"}],
+    "cropping": [
+        {"key": "sides", "label": "Cropping", "type": "select", "required": True, "options": ["One side", "Both sides"]},
+        OPERATOR,
     ],
     "qc": [
         {"key": "result", "label": "Result", "type": "select", "required": True, "options": ["Pass", "Fail"]},
         {"key": "reason", "label": "Reason (if fail)", "type": "textarea"},
     ],
+    "packing": [
+        {"key": "packed_kg", "label": "Packed (kg)", "type": "number", "required": True},
+        {"key": "pieces", "label": "Pieces", "type": "number", "whole": True},
+        {"key": "bundles", "label": "Bundles", "type": "number", "whole": True},
+    ],
     "dispatch": [
         {"key": "dc_no", "label": "DC no.", "required": True},
-        {"key": "packed_kg", "label": "Packed (kg)", "type": "number", "required": True},
         {"key": "vehicle", "label": "Vehicle no."},
     ],
 }
+
 
 def hours_sql(q: Sql) -> str:
     """Hours a step has taken so far (still open) or took (finished)."""
@@ -77,7 +71,7 @@ def flags(items: list[dict]) -> list[dict]:
 
 
 def stages(conn: Connection) -> list[dict]:
-    out = rows(conn, "SELECT key, name, role, position, target_hours FROM stages ORDER BY position")
+    out = rows(conn, "SELECT key, name, role, position, target_hours FROM stages WHERE active ORDER BY position")
     for s in out:
         s["fields"] = FORMS[s["key"]]
     return out
@@ -88,41 +82,12 @@ def enter(conn: Connection, lot_id: int, stage: str) -> None:
     run(conn, "UPDATE lots SET stage = ? WHERE id = ?", (stage, lot_id))
 
 
-def create_lot(conn: Connection, body: dict, p: dict) -> int:
-    if p["role"] not in ("stores", "manager"):
-        raise HttpError(403, "Only Stores can register a new lot")
-    for key, label in (("party", "Party"), ("fabric", "Fabric"), ("colour", "Colour")):
-        if not str(body.get(key) or "").strip():
-            raise HttpError(400, f"{label} is needed")
-    kg = number(body.get("grey_kg") or 0, "Grey weight (kg)")
-    if kg <= 0:
-        raise HttpError(400, "Grey weight (kg) is needed")
-    rolls = int(number(body["rolls"], "Rolls", whole=True)) if body.get("rolls") else None
-    due_date = iso_date(body["due_date"], "Due date") if body.get("due_date") else None
-    lot_no = str(body.get("lot_no") or "").strip() or next_lot_no(conn)
-    lot_id = scalar(conn, "INSERT INTO lots (lot_no, party, fabric, colour, grey_kg, rolls, due_date) "
-                          "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
-                    (lot_no, body["party"].strip(), body["fabric"].strip(), body["colour"].strip(), kg,
-                     rolls, due_date))
-    enter(conn, lot_id, "inward")
-    record(conn, p, "lot.create", "lot", lot_id, lot_no,
-           {"party": body["party"].strip(), "fabric": body["fabric"].strip(), "colour": body["colour"].strip(),
-            "grey_kg": kg, "rolls": rolls, "due_date": due_date}, p.get("ip", ""))
-    return lot_id
-
-
-def next_lot_no(conn: Connection) -> str:
-    numbers = [int(digits) for (no,) in run(conn, "SELECT lot_no FROM lots")
-               if (digits := "".join(ch for ch in no if ch.isdigit()))]
-    return f"L-{max(numbers, default=1000) + 1}"
-
-
 def open_step(conn: Connection, lot_id: int) -> dict:
-    step = one(conn, "SELECT s.id, s.stage, s.started_at, st.role, st.name AS stage_name, l.lot_no "
+    step = one(conn, "SELECT s.id, s.stage, s.started_at, st.role, st.name AS stage_name, l.lot_no, l.cropping "
                      "FROM steps s JOIN stages st ON st.key = s.stage JOIN lots l ON l.id = s.lot_id "
                      "WHERE s.lot_id = ? AND s.finished_at IS NULL", (lot_id,))
     if not step:
-        raise HttpError(400, "This lot is already dispatched")
+        raise HttpError(400, "This batch is already delivered")
     return step
 
 
@@ -130,7 +95,7 @@ def check_role(p: dict, step: dict) -> None:
     from app.services.permissions import can
 
     if not can(p["role"], "lots.work_any") and p["role"] != step["role"]:
-        raise HttpError(403, f"This lot is with {ROLES[step['role']]} now")
+        raise HttpError(403, f"This batch is with {ROLES[step['role']]} now")
 
 
 def start(conn: Connection, lot_id: int, p: dict) -> None:
@@ -142,8 +107,16 @@ def start(conn: Connection, lot_id: int, p: dict) -> None:
     record(conn, p, "lot.start", "lot", lot_id, step["lot_no"], {"stage": step["stage_name"]}, p.get("ip", ""))
 
 
+def next_stage(conn: Connection, step: dict) -> str | None:
+    """Return the stage after this one, passing cropping when the order has none."""
+    keys = [s["key"] for s in stages(conn)]
+    return next((key for key in keys[keys.index(step["stage"]) + 1:] if key != "cropping" or step["cropping"]), None)
+
+
 def finish(conn: Connection, lot_id: int, p: dict, data: dict, note: str = "") -> str:
     """Close the lot's open step and send it to the next stage. Returns where it went."""
+    from app.services.batches import close_order
+
     step = open_step(conn, lot_id)
     check_role(p, step)
     clean = {}
@@ -171,12 +144,12 @@ def finish(conn: Connection, lot_id: int, p: dict, data: dict, note: str = "") -
         enter(conn, lot_id, "dyeing")
         nxt = "dyeing"
     else:
-        nxt = scalar(conn, "SELECT key FROM stages WHERE position > (SELECT position FROM stages WHERE key = ?) "
-                           "ORDER BY position LIMIT 1", (step["stage"],))
+        nxt = next_stage(conn, step)
         if nxt:
             enter(conn, lot_id, nxt)
         else:
             run(conn, f"UPDATE lots SET stage = NULL, closed_at = {q.now} WHERE id = ?", (lot_id,))
+            close_order(conn, lot_id)
             nxt = "dispatched"
     labels = {f["key"]: f["label"] for f in FORMS[step["stage"]]}
     record(conn, p, "lot.fail_qc" if result == "fail" else "lot.done", "lot", lot_id, step["lot_no"],
@@ -186,8 +159,8 @@ def finish(conn: Connection, lot_id: int, p: dict, data: dict, note: str = "") -
 
 
 def stage_name(conn: Connection, key: str) -> str:
-    """Return a stage's name, or 'Dispatched' once the lot has left."""
-    return scalar(conn, "SELECT name FROM stages WHERE key = ?", (key,)) or "Dispatched"
+    """Return a stage's name, or 'Delivered' once the batch has left."""
+    return scalar(conn, "SELECT name FROM stages WHERE key = ?", (key,)) or "Delivered"
 
 
 def json_text(d: dict) -> str:
@@ -201,7 +174,7 @@ def move(conn: Connection, lot_id: int, p: dict, stage: str, reason: str = "") -
 
     if not can(p["role"], "lots.move"):
         raise HttpError(403, "Only the manager can move lots on the board")
-    if not scalar(conn, "SELECT 1 FROM stages WHERE key = ?", (stage,)):
+    if not scalar(conn, "SELECT 1 FROM stages WHERE active AND key = ?", (stage,)):
         raise HttpError(400, "No such stage")
     if stage == step["stage"]:
         raise HttpError(400, "The lot is already there")
@@ -214,7 +187,7 @@ def move(conn: Connection, lot_id: int, p: dict, stage: str, reason: str = "") -
 
 def todo(conn: Connection, role: str) -> dict:
     """A role's dashboard: waiting for them, in progress, and finished today."""
-    stage_keys = [s["key"] for s in rows(conn, "SELECT key FROM stages WHERE role = ?", (role,))]
+    stage_keys = [s["key"] for s in rows(conn, "SELECT key FROM stages WHERE active AND role = ? ORDER BY position", (role,))]
     if not stage_keys:
         raise HttpError(404, "No such role")
     q = Sql(conn)
@@ -244,10 +217,21 @@ def board(conn: Connection) -> dict:
 
 
 def lot_detail(conn: Connection, lot_id: int) -> dict:
-    lot = one(conn, "SELECT l.*, st.name AS stage_name FROM lots l LEFT JOIN stages st ON st.key = l.stage "
+    from app.services.records import grey_taken
+
+    lot = one(conn, "SELECT l.*, st.name AS stage_name, o.order_no, o.order_name, o.size, o.gsm, o.packing, "
+                    "g.grey_lot_no, g.party_dc_no, g.qty_kg AS inward_kg, g.rolls AS inward_rolls, w.name AS supplier, r.recipe_code, m.name AS machine "
+                    "FROM lots l LEFT JOIN stages st ON st.key = l.stage LEFT JOIN sales_orders o ON o.id = l.order_id "
+                    "LEFT JOIN grey_inwards g ON g.id = l.inward_id LEFT JOIN recipes r ON r.id = l.recipe_id "
+                    "LEFT JOIN machines m ON m.id = l.machine_id LEFT JOIN suppliers w ON w.id = g.supplier_id "
                     "WHERE l.id = ?", (lot_id,))
     if not lot:
         raise HttpError(404, "Lot not found")
+    lot["job"], lot["cropping"] = json.loads(lot["job"]), bool(lot["cropping"])
+    kg, rolls = grey_taken(conn, lot["inward_id"])
+    inward_kg, inward_rolls = lot.pop("inward_kg"), lot.pop("inward_rolls")
+    lot["balance_kg"] = round(inward_kg - kg, 2) if inward_kg is not None else None
+    lot["balance_rolls"] = inward_rolls - rolls if inward_rolls is not None else None
     q = Sql(conn)
     h = hours_sql(q)
     wait = q.hours(f"COALESCE(s.started_at, {q.now})", "s.entered_at")
@@ -277,6 +261,7 @@ def report(conn: Connection, days: int) -> dict:
                COUNT(s.id) FILTER (WHERE s.finished_at IS NULL) AS open_now,
                COUNT(s.id) FILTER (WHERE s.finished_at IS NULL AND {h} > st.target_hours) AS late_now
         FROM stages st LEFT JOIN steps s ON s.stage = st.key AND (s.finished_at IS NULL OR s.finished_at >= {since})
+        WHERE st.active
         GROUP BY st.key, st.name, st.target_hours, st.position ORDER BY st.position""", (days,))
     late_steps = rows(conn, f"""
         SELECT l.id AS lot_id, l.lot_no, l.party, st.name AS stage_name, s.started_at, s.finished_at,

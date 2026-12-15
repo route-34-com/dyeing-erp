@@ -22,7 +22,7 @@ def test_invite_without_email_returns_link_and_join_signs_in(login, anon):
     details = anon.post("/api/auth/invite", json={"token": token}).json()
     assert {k: details[k] for k in ("email", "name", "role", "team")} == {
         "email": "ravi@example.com", "name": "Ravi", "role": "dyeing", "team": "Dyeing"}
-    assert "Start and finish lots at Dyeing" in details["access"]
+    assert "Start and finish batches at Dyeing" in details["access"]
     r = anon.post("/api/auth/accept-invite", json={"token": token, "username": "ravi", "password": "longpass1"})
     assert r.status_code == 200, r.text
     assert anon.get("/api/me").json()["role"] == "dyeing"
@@ -66,7 +66,7 @@ def test_sent_email_uses_card_and_link(login, monkeypatch):
     out = invite(login("manager"), email="q@example.com", role="qc", name="Qadir")
     assert out == {"id": out["id"], "emailed": True}
     to, subject, html = sent[0]
-    assert to == "q@example.com" and subject == "You've been invited to join Emsworth Dye House"
+    assert to == "q@example.com" and subject == "You've been invited to join Evergreen Fabric Process"
     assert "INVITATION" in html.upper() and "Accept Invitation" in html and "/invite#t=" in html
     assert "expire in 7 days" in html and "Sent on" in html and "IST" in html
 
@@ -109,7 +109,7 @@ def test_reset_link_and_forgot_password(login, anon, monkeypatch):
     monkeypatch.setattr(access, "email_ready", lambda: True)
     answer = anon.post("/api/auth/forgot-password", json={"email": "QC@test.local"}).json()["message"]
     unknown = anon.post("/api/auth/forgot-password", json={"email": "nobody@test.local"}).json()["message"]
-    assert answer == unknown and sent == [("qc@test.local", "Reset your Emsworth Dye House password")]
+    assert answer == unknown and sent == [("qc@test.local", "Reset your Evergreen Fabric Process password")]
 
 
 def test_roles_describe_access_and_invite_shows_it(login, anon, monkeypatch):
@@ -117,12 +117,12 @@ def test_roles_describe_access_and_invite_shows_it(login, anon, monkeypatch):
 
     m = login("manager")
     roles = {r["key"]: r for r in m.get("/api/roles").json()}
-    assert roles["dyeing"]["name"] == "Dyeing" and "Start and finish lots at Dyeing" in roles["dyeing"]["access"]
+    assert roles["dyeing"]["name"] == "Dyeing" and "Start and finish batches at Dyeing" in roles["dyeing"]["access"]
     assert "Invite people and manage accounts" in roles["manager"]["access"]
-    assert roles["stores"]["permissions"]["lots.create"] is True and roles["lab"]["permissions"]["lots.create"] is False
+    assert roles["dyeing"]["permissions"]["lots.create"] is True and roles["lab"]["permissions"]["lots.create"] is False
     sent = []
     monkeypatch.setattr(access, "send_mail", lambda to, subject, html, text: sent.append(html) or True)
     m.post("/api/users/invite", json={"email": "d@example.com", "role": "dyeing"})
-    assert "Start and finish lots at Dyeing" in sent[0]
+    assert "Start and finish batches at Dyeing" in sent[0]
     me = login("dyeing").get("/api/me").json()
     assert me["permissions"]["board.view"] is False and me["permissions"]["lots.work"] is True

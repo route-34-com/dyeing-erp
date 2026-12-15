@@ -47,7 +47,8 @@ def record_denied(request, message: str) -> None:
                {"method": request.method, "path": request.url.path, "reason": message}, client_ip(request))
 
 
-GROUPS = {"access": ["access.%"], "auth": ["auth.%"], "user": ["user.%"], "lot": ["lot.%"], "setting": ["stage.%", "email.%"]}
+GROUPS = {"access": ["access.%"], "auth": ["auth.%"], "user": ["user.%"], "lot": ["lot.%"], "setting": ["stage.%", "email.%"],
+          "office": ["order.%", "inward.%", "lab.%", "recipe.%", "list.%"]}
 
 
 def list_entries(conn: Connection, query: dict) -> dict:

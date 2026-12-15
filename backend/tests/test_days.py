@@ -5,7 +5,6 @@ from app.core.database import get_engine
 from app.db.dialect import Sql
 from app.db.rows import run, scalar
 
-LOT = {"party": "P", "fabric": "F", "colour": "Navy", "grey_kg": 100}
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -19,8 +18,8 @@ def test_today_starts_at_midnight_ist(app):
     assert datetime.fromisoformat(start.replace("Z", "+00:00")) == ist_midnight()
 
 
-def test_dashboard_counts_a_lot_on_its_indian_day(login):
-    lot = login("stores").post("/api/lots", json=LOT).json()["id"]
+def test_dashboard_counts_a_lot_on_its_indian_day(login, plan):
+    lot = plan()
     with get_engine().connect() as conn, conn.begin():
         run(conn, "UPDATE lots SET created_at = ? WHERE id = ?", (ist_midnight(), lot))
     last = login("manager").get("/api/dashboard").json()["throughput"][-1]

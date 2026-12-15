@@ -16,9 +16,9 @@ def test_login_by_email_any_case(anon):
 
 def test_wrong_password_locks_after_five(anon):
     for _ in range(5):
-        r = anon.post("/api/login", json={"username": "stores", "password": "nope-nope"})
+        r = anon.post("/api/login", json={"username": "office", "password": "nope-nope"})
         assert r.status_code == 401 and r.json()["error"] == "Wrong username or password"
-    r = anon.post("/api/login", json={"username": "stores", "password": "secret123"})
+    r = anon.post("/api/login", json={"username": "office", "password": "secret123"})
     assert r.status_code == 429 and "Too many wrong attempts" in r.json()["error"]
 
 

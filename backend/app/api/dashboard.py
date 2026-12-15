@@ -18,7 +18,7 @@ def dashboard(_: Manager, conn: Conn):
     board = flow.board(conn)
     lots = board["lots"]
     stages = flow.stages(conn)
-    by_stage = [{"key": s["key"], "name": s["name"], "target_hours": s["target_hours"],
+    by_stage = [{"key": s["key"], "name": s["name"], "role": s["role"], "target_hours": s["target_hours"],
                  "lots": sum(1 for l in lots if l["stage"] == s["key"]),
                  "late": sum(1 for l in lots if l["stage"] == s["key"] and l["late"]),
                  "kg": sum(l["grey_kg"] for l in lots if l["stage"] == s["key"])} for s in stages]
@@ -32,12 +32,31 @@ def dashboard(_: Manager, conn: Conn):
         "dispatched_week": len(board["dispatched"]),
         "kg_dispatched_week": sum(d["grey_kg"] for d in board["dispatched"]),
         "by_stage": by_stage,
+        "before_floor": before_floor(conn),
         "late_lots": sorted([l for l in lots if l["late"]], key=lambda l: l["hours"] - l["target_hours"], reverse=True)[:5],
         "recent": list_entries(conn, {"group": "lot", "limit": 10})["entries"],
         "throughput": throughput(conn),
         "lead_time_hours": scalar(conn, f"SELECT {q.round1('AVG(' + q.hours('closed_at', 'created_at') + ')')} FROM lots "
                                         f"WHERE stage IS NULL AND closed_at >= {q.days_ago}", (30,)),
         "qc_first_pass": qc_first_pass(conn, q),
+    }
+
+
+def before_floor(conn) -> dict:
+    """Orders, grey and lab dips still to be turned into batches."""
+    from app.core.clock import ist_today
+    from app.services.records import list_records
+
+    today = ist_today().isoformat()
+    orders = [o for o in list_records(conn, "order") if o["status"] in ("Open", "In production")]
+    labs = [lab["status"] for lab in list_records(conn, "lab")]
+    return {
+        "orders_open": len(orders),
+        "kg_to_plan": round(sum(max(o["qty_kg"] - o["planned_kg"], 0) for o in orders), 1),
+        "grey_kg": round(sum(g["balance_kg"] for g in list_records(conn, "inward")), 1),
+        "labs_open": sum(status in ("Pending", "In progress") for status in labs),
+        "labs_with_buyer": labs.count("Sent to buyer"),
+        "orders_overdue": sum(bool(o["delivery_date"]) and str(o["delivery_date"]) < today for o in orders),
     }
 
 

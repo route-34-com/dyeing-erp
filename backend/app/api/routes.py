@@ -6,6 +6,7 @@ from app.services.permissions import can
 from app.core.errors import HttpError
 from app.core.values import number
 from app.db.rows import run, scalar
+from app.services import batches
 from app.services.audit import record
 
 router = APIRouter(prefix="/api")
@@ -48,10 +49,14 @@ def report(_: allowed("report.view"), conn: Conn, days: int = 7):
 
 
 @router.post("/lots")
-def create_lot(person: CurrentPerson, conn: Conn, body: dict = Body(...)):
-    if not can(person["role"], "lots.create"):
-        raise HttpError(403, "Only Stores can register a new lot")
-    return {"id": flow.create_lot(conn, body, person)}
+def plan_batch(person: allowed("lots.create"), conn: Conn, body: dict = Body(...)):
+    return {"id": batches.plan(conn, body, person)}
+
+
+@router.put("/lots/{lot_id}/job")
+def change_job(lot_id: int, person: allowed("lots.create"), conn: Conn, body: dict = Body(...)):
+    batches.change_job(conn, lot_id, body, person)
+    return {"ok": True}
 
 
 @router.get("/lots/{lot_id}")

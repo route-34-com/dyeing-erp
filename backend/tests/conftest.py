@@ -22,7 +22,7 @@ from app.core.database import get_engine, reset_engine
 from app.db.rows import run
 from app.factory import create_app
 
-TEAMS = ["stores", "lab", "dyeing", "finishing", "qc", "dispatch", "manager"]
+TEAMS = ["office", "lab", "dyeing", "finishing", "cropping", "qc", "dispatch", "manager"]
 PASSWORD = "secret123"
 HASH = hash_password(PASSWORD)
 
@@ -69,3 +69,30 @@ def login(app):
 @pytest.fixture
 def anon(app):
     return TestClient(app)
+
+
+@pytest.fixture
+def plan(login):
+    """Return a function that plans a 100 kg batch as the dyeing team, with its order, grey, recipe and machine behind it."""
+    made = {}
+
+    def post(client, path, body) -> int:
+        r = client.post(path, json=body)
+        assert r.status_code == 200, r.text
+        return r.json()["id"]
+
+    def make(**change) -> int:
+        manager = login("manager")
+        if not made:
+            made["customer"] = post(manager, "/api/masters/customers", {"name": "Test Towels"})
+            made["machine"] = post(manager, "/api/masters/machines", {"name": "Colour I", "capacity_kg": 250, "litres": 1000})
+            oil = post(manager, "/api/masters/chemicals", {"name": "Wetting oil"})
+            made["recipe"] = post(manager, "/api/recipes", {"customer_id": made["customer"], "shade": "Navy", "card": "Colour", "baths": [
+                {"lines": [{"chemical_id": oil, "amount": 1, "unit": "%"}, {"chemical_id": oil, "amount": 20, "unit": "GPL"}]}]})
+        towel = {"customer_id": made["customer"], "product": "Bath towel", "qty_kg": 100}
+        order = post(manager, "/api/orders", {**towel, "shade": "Navy", "cropping": change.pop("cropping", True)})
+        grey = post(manager, "/api/inwards", {**towel, "party_dc_no": "DC1", "rolls": 5})
+        return post(login("dyeing"), "/api/lots", {"order_id": order, "inward_id": grey, "recipe_id": made["recipe"],
+                                                   "machine_id": made["machine"], "grey_kg": 100, "rolls": 5, **change})
+
+    return make

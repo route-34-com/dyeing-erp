@@ -1,29 +1,16 @@
-"""The New lot and Done forms refuse values that are not real numbers or dates."""
+"""The Done form refuses values that are not real numbers."""
 import pytest
 
-LOT = {"party": "P", "fabric": "F", "colour": "Navy", "grey_kg": 100}
+
+@pytest.mark.parametrize("loading", ["banana", "-5", "nan", "99999999999", ""])
+def test_done_refuses_bad_weights(login, plan, loading):
+    lot, dyer = plan(), login("dyeing")
+    assert dyer.post(f"/api/lots/{lot}/done", json={"data": {"operator": "Raju", "loading_kg": loading}}).status_code == 400
+    assert dyer.get(f"/api/lots/{lot}").json()["stage"] == "dyeing"
 
 
-@pytest.mark.parametrize("change, label", [
-    ({"grey_kg": "abc"}, "Grey weight (kg)"), ({"grey_kg": "nan"}, "Grey weight (kg)"),
-    ({"grey_kg": "99999999999"}, "Grey weight (kg)"), ({"rolls": "5.5"}, "Rolls"), ({"rolls": "many"}, "Rolls"),
-    ({"due_date": "next week"}, "Due date"),
-])
-def test_new_lot_refuses_bad_values_with_a_message(login, change, label):
-    r = login("stores").post("/api/lots", json={**LOT, **change})
-    assert r.status_code == 400 and r.json()["error"].startswith(label)
-
-
-def test_new_lot_keeps_due_date(login):
-    s = login("stores")
-    lot = s.post("/api/lots", json={**LOT, "rolls": "7", "due_date": "2026-12-31"}).json()["id"]
-    detail = s.get(f"/api/lots/{lot}").json()
-    assert detail["due_date"] == "2026-12-31" and detail["rolls"] == 7
-
-
-@pytest.mark.parametrize("data", [{"weighed_kg": "banana"}, {"weighed_kg": "-5"}, {"weighed_kg": "99", "rolls": "2.5"}])
-def test_done_refuses_bad_numbers(login, data):
-    s = login("stores")
-    lot = s.post("/api/lots", json=LOT).json()["id"]
-    assert s.post(f"/api/lots/{lot}/done", json={"data": data}).status_code == 400
-    assert s.get(f"/api/lots/{lot}").json()["stage"] == "inward"
+def test_pieces_must_be_whole(login, plan):
+    lot, m = plan(), login("manager")
+    m.post(f"/api/lots/{lot}/move", json={"stage": "packing"})
+    r = m.post(f"/api/lots/{lot}/done", json={"data": {"packed_kg": "95.5", "pieces": "2.5"}})
+    assert r.status_code == 400 and r.json()["error"].startswith("Pieces")

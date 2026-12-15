@@ -1,7 +1,7 @@
-"""Commands: `migrate` (schema to latest), `seed` (example people + lots), `erase`, and `mock` (rebuild data/mock.db)."""
+"""Commands: `migrate` (schema to latest), `seed` (example people + lots), `erase`, `mock` (rebuild data/mock.db), `load <folder>` (client lists)."""
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from app.api.auth import DEMO_PASSWORD
 from app.auth.passwords import hash_password
@@ -9,7 +9,6 @@ from app.core.config import get_settings
 from app.core.database import get_engine, make_engine, write_transaction
 from app.db.mock import mark_built
 from app.demo_data import build, story
-from app.db.dialect import Sql
 from app.db.migrate import migrate, prepare
 from app.db.rows import run, scalar
 
@@ -36,7 +35,7 @@ def backfill_audit(conn) -> None:
     labels = {f["key"]: f["label"] for fields in FORMS.values() for f in fields}
     entries = []
     for lot in rows(conn, "SELECT l.id, l.lot_no, l.party, l.colour, l.grey_kg, l.created_at, p.id AS pid, p.name "
-                          "FROM lots l JOIN people p ON p.role = 'stores' ORDER BY l.id"):
+                          "FROM lots l JOIN people p ON p.username = 'dyeing' ORDER BY l.id"):
         entries.append((lot["created_at"], lot["pid"], lot["name"], "lot.create", lot["id"], lot["lot_no"],
                         {"party": lot["party"], "colour": lot["colour"], "grey_kg": lot["grey_kg"]}))
     for st in rows(conn, "SELECT s.lot_id, l.lot_no, g.name AS stage, s.started_at, s.finished_at, s.result, s.data, s.note, "
@@ -79,16 +78,31 @@ def mock() -> None:
     print(f"Wrote {settings.mock_db}")
 
 
+def load() -> None:
+    """Add customers, suppliers, chemicals, warehouses and operators from the client's spreadsheet folder."""
+    from app.services.load_lists import load_folder
+
+    prepare(get_engine())
+    with write_transaction() as conn:
+        result = load_folder(conn, Path(sys.argv[2]))
+    print("Added " + ", ".join(f"{count} {name}" for name, count in result["added"].items()))
+    print("Left out: " + (", ".join(result["left_out"]) or "nothing"))
+
+
+TABLES = ("steps", "lots", "recipes", "lab_recipes", "grey_inwards", "sales_orders", "machines", "chemicals", "suppliers",
+          "customers", "locations", "operators", "people")
+
+
 def erase() -> None:
     with write_transaction() as conn:
         if conn.dialect.name == "sqlite":
-            for table in ("steps", "lots", "people"):
+            for table in TABLES:
                 run(conn, f"DELETE FROM {table}")
-            run(conn, "DELETE FROM sqlite_sequence WHERE name IN ('steps', 'lots', 'people')")
+            run(conn, f"DELETE FROM sqlite_sequence WHERE name IN ({', '.join(repr(t) for t in TABLES)})")
         else:
-            run(conn, "TRUNCATE steps, lots, people RESTART IDENTITY CASCADE")
-    print("All people and lots removed.")
+            run(conn, f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE")
+    print("All people, lists, orders and batches removed.")
 
 
 if __name__ == "__main__":
-    {"migrate": upgrade, "seed": seed, "erase": erase, "mock": mock}[sys.argv[1]]()
+    {"migrate": upgrade, "seed": seed, "erase": erase, "mock": mock, "load": load}[sys.argv[1]]()

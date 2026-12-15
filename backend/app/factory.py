@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import audit, auth, auth_links, dashboard, routes, settings, users
+from app.api import audit, auth, auth_links, dashboard, records, routes, settings, users
 from app.core.database import get_engine
 from app.core.errors import install_error_handlers
 from app.db.migrate import prepare
@@ -26,6 +26,7 @@ def create_app(migrate_on_start: bool = True) -> FastAPI:
     app.include_router(audit.router)
     app.include_router(dashboard.router)
     app.include_router(routes.router)
+    app.include_router(records.router)
     app.add_api_route("/api/health", lambda: {"ok": True}, methods=["GET"])
     install_frontend(app)
     return app
