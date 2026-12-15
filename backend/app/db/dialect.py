@@ -16,7 +16,9 @@ class Sql:
 
     @property
     def today(self) -> str:
-        return "strftime('%Y-%m-%dT00:00:00.000Z', 'now')" if self.lite else "date_trunc('day', now())"
+        """Moment today started in India."""
+        return "strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+330 minutes', 'start of day', '-330 minutes')" if self.lite \
+            else "(date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')"
 
     @property
     def days_ago(self) -> str:

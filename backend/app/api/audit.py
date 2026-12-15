@@ -9,7 +9,7 @@ from app.api.deps import Conn, allowed
 
 Manager = allowed("audit.view")
 from app.services.audit import list_entries
-from app.services.email_templates import IST
+from app.core.clock import IST
 
 router = APIRouter(prefix="/api")
 

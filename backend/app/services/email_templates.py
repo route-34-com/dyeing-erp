@@ -1,5 +1,7 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from html import escape
+
+from app.core.clock import IST
 
 PRODUCT = "Emsworth Dye House"
 INK = "#0c3c3a"
@@ -9,7 +11,6 @@ LOGO_CID = "emsworth-logo"
 FONT = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 TEAM_NAMES = {"stores": "Stores", "lab": "Lab", "dyeing": "Dyeing", "finishing": "Finishing", "qc": "Quality check",
               "dispatch": "Dispatch", "manager": "Manager"}
-IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def ist_stamp(moment: datetime | None = None) -> str:

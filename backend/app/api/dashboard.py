@@ -43,18 +43,19 @@ def dashboard(_: Manager, conn: Conn):
 
 def throughput(conn) -> list[dict]:
     """Lots in (registered) and out (dispatched) for each of the last 7 days, oldest first."""
-    from datetime import date, datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
+    from app.core.clock import IST, ist_day_start, ist_today
     from app.db.rows import rows
 
-    start = datetime.combine(date.today() - timedelta(days=6), datetime.min.time(), tzinfo=timezone.utc)
+    start = ist_day_start(ist_today() - timedelta(days=6))
     made = rows(conn, "SELECT created_at, closed_at FROM lots WHERE created_at >= ? OR closed_at >= ?", (start, start))
     days = [(start + timedelta(days=i)).date() for i in range(7)]
 
     def day_of(value):
         if not value:
             return None
-        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(timezone.utc).date()
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(IST).date()
 
     return [{"day": d.isoformat(), "in": sum(1 for r in made if day_of(r["created_at"]) == d),
              "out": sum(1 for r in made if day_of(r["closed_at"]) == d)} for d in days]

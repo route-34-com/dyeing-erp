@@ -52,8 +52,9 @@ GROUPS = {"access": ["access.%"], "auth": ["auth.%"], "user": ["user.%"], "lot":
 
 def list_entries(conn: Connection, query: dict) -> dict:
     """Return audit entries newest first, filtered by person, group, text and dates, paged by id."""
-    from datetime import date, datetime, timedelta, timezone
+    from datetime import date, timedelta
 
+    from app.core.clock import ist_day_start
     from app.db.rows import rows
 
     where, params = [], []
@@ -74,7 +75,7 @@ def list_entries(conn: Connection, query: dict) -> dict:
         except ValueError:
             continue
         where.append(f"at {op} ?")
-        params.append(datetime(day.year, day.month, day.day, tzinfo=timezone.utc) + timedelta(days=extra))
+        params.append(ist_day_start(day) + timedelta(days=extra))
     if str(query.get("before") or "").isdigit():
         where.append("id < ?")
         params.append(int(query["before"]))
