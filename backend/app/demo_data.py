@@ -29,6 +29,12 @@ MACHINES = [("Colour I", 250, 1500), ("Colour II", 450, 2700), ("Colour III", 65
 CHEMICALS = ["Wetting oil", "Desizing enzyme", "Peroxide stabilizer", "Caustic soda", "Hydrogen peroxide", "Peroxide killer",
              "Acetic acid", "Levelling agent", "Glauber salt", "Soda ash", "Soaping agent", "Softener", "Optical brightener"]
 DYES = ["Reactive Yellow", "Reactive Red", "Reactive Blue", "Reactive Black"]
+SHADES = {
+    "Navy": (0.35, 0.55, 2.4, 0), "Black": (0.5, 0.4, 0, 5.5), "Maroon": (1.1, 2.8, 0.35, 0), "Bottle green": (1.4, 0, 2.1, 0.4),
+    "Sky blue": (0, 0.01, 0.35, 0), "Peach": (0.12, 0.15, 0, 0), "Teal": (0.55, 0, 1.3, 0), "Sand": (0.18, 0.08, 0.04, 0),
+    "Red": (0.6, 3.2, 0, 0), "Pink": (0.03, 0.45, 0, 0), "Grey": (0.03, 0.04, 0, 0.45), "Brown": (1.6, 1.1, 0, 0.9),
+    "Blue": (0, 0.15, 2.0, 0), "Green": (1.6, 0, 1.1, 0), "Coral": (0.45, 0.6, 0, 0), "Lilac": (0, 0.18, 0.22, 0),
+    "Olive": (1.2, 0.3, 0.35, 0), "Rust": (1.8, 1.5, 0.15, 0)}
 STAGES = ["dyeing", "hydro", "dryer", "cropping", "qc", "packing", "dispatch"]
 TEAM = {"dyeing": "dyeing", "hydro": "finishing", "dryer": "finishing", "cropping": "cropping", "qc": "qc",
         "packing": "dispatch", "dispatch": "dispatch"}
@@ -56,8 +62,18 @@ def stage_data(rng: random.Random, stage: str, kg: float, n: int) -> dict:
     }[stage]
 
 
-def recipe_baths(rng: random.Random, ids: dict[str, int], white: bool) -> list[dict]:
-    """A plausible bleach-only or bleach-and-dye recipe."""
+def lab_options(rng: random.Random, chemicals: dict[str, int], colour: str) -> list[dict]:
+    """Three dips of one shade: lighter, middle and deeper, with salt and soda to suit the depth."""
+    depth = sum(SHADES[colour])
+    salt, soda = (20, 5) if depth < 1 else (40, 10) if depth < 3 else (60, 15)
+    mix = [(name, percent * rng.uniform(0.95, 1.05)) for name, percent in zip(DYES, SHADES[colour]) if percent]
+    return [{"letter": letter, "dyes": [{"chemical_id": chemicals[name], "name": name, "percent": round(percent * strength, 3)} for name, percent in mix],
+             "salt_gpl": salt, "soda_gpl": soda, "caustic_pct": None, "hydrose_pct": None} for letter, strength in (("A", 0.92), ("B", 1), ("C", 1.08))]
+
+
+def recipe_baths(ids: dict[str, int], option: dict | None) -> list[dict]:
+    """The bath steps for a bleached white, or for the lab option the buyer picked."""
+    white = option is None
     def line(name, amount, unit="%"):
         return {"chemical_id": ids[name], "name": name, "amount": amount, "unit": unit}
 
@@ -68,9 +84,9 @@ def recipe_baths(rng: random.Random, ids: dict[str, int], white: bool) -> list[d
     if white:
         return [bath("RFD", 95, 60, *bleach, line("Optical brightener", 0.15)), bath("Hot wash", 85, 30), bath("Cold wash", None, 20),
                 bath("Softening", 45, 30, line("Acetic acid", 0.3), line("Softener", 2))]
-    dyes = [line(name, round(rng.uniform(0.02, 1.8), 3)) for name in rng.sample(DYES, 3)]
+    dyes = [line(d["name"], d["percent"]) for d in option["dyes"]]
     return [bath("RFD", 85, 45, *bleach), bath("Neutralising", 50, 20, line("Peroxide killer", 0.5), line("Acetic acid", 0.5)),
-            bath("Dyeing", 60, 60, line("Levelling agent", 1), *dyes, line("Glauber salt", 40, "GPL"), line("Soda ash", 10, "GPL")),
+            bath("Dyeing", 60, 60, line("Levelling agent", 1), *dyes, line("Glauber salt", option["salt_gpl"], "GPL"), line("Soda ash", option["soda_gpl"], "GPL")),
             bath("Soaping", 90, 20, line("Soaping agent", 0.5)), bath("Softening", 45, 30, line("Softener", 2))]
 
 
@@ -85,20 +101,19 @@ def add_lists(conn) -> dict[str, dict[str, int]]:
 
 def add_recipe(conn, rng: random.Random, ids: dict, party: str, colour: str, made: datetime, people: dict) -> int:
     """Insert a customer's recipe for a shade, with the approved lab dip behind it unless it is white."""
-    white, lab_id = colour in WHITES, None
+    white, lab_id, option = colour in WHITES, None, None
     count = scalar(conn, "SELECT COUNT(*) FROM recipes")
     who = {"customer_id": ids["customers"][party], "shade": colour}
     if not white:
-        options = [{"letter": letter, "dyes": [{"chemical_id": ids["chemicals"][n], "name": n, "percent": round(rng.uniform(0.02, 1.8), 3)}
-                                               for n in rng.sample(DYES, 2)],
-                    "salt_gpl": 40, "soda_gpl": 10, "caustic_pct": None, "hydrose_pct": None} for letter in "ABC"]
+        options = lab_options(rng, ids["chemicals"], colour)
+        option = rng.choice(options)
         lab_id = insert_row(conn, "lab_recipes", {
             **who, "lab_code": str(8900 + count), "lab_date": (made - timedelta(days=6)).date(), "fabric_type": "Double pile",
-            "dye_type": "Reactive", "status": "Approved", "picked": rng.choice("ABC"), "price_per_kg": rng.choice([82, 88, 95, 110]),
+            "dye_type": "Reactive", "status": "Approved", "picked": option["letter"], "price_per_kg": rng.choice([82, 88, 95, 110]),
             "options": json.dumps(options), "created_at": made - timedelta(days=6), "created_by": people["lab"][0]})
     return insert_row(conn, "recipes", {
         **who, "recipe_code": f"R-{101 + count}", "recipe_date": (made - timedelta(days=3)).date(), "lab_id": lab_id,
-        "card": "White" if white else "Colour", "baths": json.dumps(recipe_baths(rng, ids["chemicals"], white)),
+        "card": "White" if white else "Colour", "baths": json.dumps(recipe_baths(ids["chemicals"], option)),
         "created_at": made - timedelta(days=3), "created_by": people["manager"][0]})
 
 
@@ -117,13 +132,10 @@ def add_waiting_work(conn, rng: random.Random, ids: dict, people: dict) -> None:
             "product": f"Grey {product.lower()}", "grey_lot_no": f"G-{201 + n}", "size": size, "gsm": gsm, "qty_kg": qty, "rolls": qty // 25,
             "location": f"Grey {1 + n % 2}", "vehicle_no": f"TN 47 C {4100 + n}", "created_at": now, "created_by": people["office"][0]})
         if status:
-            dye = DYES[n % 3]
             insert_row(conn, "lab_recipes", {
                 "lab_code": str(9001 + n), "lab_date": today, "customer_id": customer, "order_id": order, "shade": colour,
                 "fabric_type": "Single pile", "dye_type": "Reactive", "status": status, "delivery_date": today + timedelta(days=2),
-                "options": json.dumps([{"letter": letter, "dyes": [{"chemical_id": ids["chemicals"][dye], "name": dye, "percent": p}],
-                                        "salt_gpl": 20, "soda_gpl": 5, "caustic_pct": None, "hydrose_pct": None}
-                                       for letter, p in (("A", 0.21), ("B", 0.26))] if status != "Pending" else []),
+                "options": json.dumps(lab_options(rng, ids["chemicals"], colour) if status != "Pending" else []),
                 "created_at": now, "created_by": people["lab"][0]})
         else:
             add_recipe(conn, rng, ids, party, colour, now, people)
@@ -131,7 +143,7 @@ def add_waiting_work(conn, rng: random.Random, ids: dict, people: dict) -> None:
 
 def build(conn, password_hash: str, history_lots: int = 58, active_lots: int = 18) -> int:
     """Insert staff and lots; returns the number of lots."""
-    rng = random.Random(34)
+    rng = random.Random(193)
     now = datetime.now(timezone.utc)
     q = Sql(conn)
     team: dict[str, list[int]] = {}
@@ -173,10 +185,8 @@ def build(conn, password_hash: str, history_lots: int = 58, active_lots: int = 1
         while i < len(path):
             stage = path[i]
             target = targets[stage]
-            wait = rng.uniform(0.2, 1.4) if rng.random() > 0.1 else rng.uniform(2, 4)
-            work = target * rng.uniform(0.45, 1.0)
-            if rng.random() < 0.13:
-                work = target * rng.uniform(1.25, 1.9)
+            wait = target * rng.uniform(0.03, 0.2)
+            work = target * (rng.uniform(1.05, 1.5) if rng.random() < 0.13 else rng.uniform(0.45, 0.78))
             started, finished = t + timedelta(hours=wait), t + timedelta(hours=wait + work)
             worker = rng.choice(team[TEAM[stage]])
             if finished > now:
