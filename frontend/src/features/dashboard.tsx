@@ -60,7 +60,7 @@ export function DashboardPage() {
           <h2 className="text-base font-semibold">Pipeline</h2>
           <Link to="/board" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">Open floor board<ChevronRight className="size-4" /></Link>
         </div>
-        <ol className="grid gap-2 md:grid-cols-4 xl:grid-cols-7">
+        <ol className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">
           {d.by_stage.map((s, i) => (
             <li key={s.key} className="relative">
               <Link to={`/people/${s.role}`} className={cn('flex h-full flex-col gap-2 rounded-lg border p-3 transition hover:-translate-y-0.5 hover:shadow-md',
@@ -125,7 +125,7 @@ export function DashboardPage() {
             <li key={e.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">{(e.person_name || '·').charAt(0)}</span>
               <span className="min-w-0 flex-1"><b className="font-medium">{e.person_name || 'System'}</b> {actionText(e)}
-                {e.entity === 'lot' && e.entity_id ? <> <Link to={`/lots/${e.entity_id}`} className="font-semibold hover:underline">{e.label}</Link></> : null}</span>
+                {e.entity === 'lot' && e.entity_id ? <> <Link to={`/lots/${e.entity_id}`} className="font-semibold whitespace-nowrap hover:underline">{e.label}</Link></> : null}</span>
               <span className="shrink-0 text-xs text-muted-foreground">{timeText(e.at)}</span>
             </li>
           ))}

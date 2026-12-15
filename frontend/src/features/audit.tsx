@@ -126,7 +126,7 @@ export function AuditPage() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm leading-snug">
                         <b className="font-semibold">{e.person_name || (e.action.startsWith('user.invite_') || e.action === 'user.reset_requested' ? 'Someone' : 'System')}</b> {actionText(e)}{' '}
-                        {e.entity === 'lot' && e.entity_id ? <Link to={`/lots/${e.entity_id}`} className="font-semibold underline-offset-4 hover:underline">{e.label}</Link>
+                        {e.entity === 'lot' && e.entity_id ? <Link to={`/lots/${e.entity_id}`} className="font-semibold whitespace-nowrap underline-offset-4 hover:underline">{e.label}</Link>
                           : e.label !== e.person_name && <b className="font-semibold">{e.label}</b>}
                         {lotWork && typeof e.details.stage === 'string' && <span className="text-muted-foreground"> at {e.details.stage}</span>}
                         {denied && typeof e.details.reason === 'string' && <span className="text-muted-foreground"> · {e.details.reason}</span>}
