@@ -35,7 +35,7 @@ def send_mail(to: str, subject: str, html: str, text: str) -> bool:
     message.add_alternative(html, subtype="html")
     if f"cid:{LOGO_CID}" in html and LOGO.exists():
         message.get_payload()[1].add_related(LOGO.read_bytes(), "image", "png", cid=f"<{LOGO_CID}>",
-                                             disposition="inline", filename="emsworth.png")
+                                             disposition="inline", filename="evergreen.png")
     try:
         if s.smtp_tls == "ssl":
             server = smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, timeout=TIMEOUT_SECONDS,

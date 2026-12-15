@@ -1,19 +1,22 @@
 import { cn } from '@/lib/utils'
 
-/** The Emsworth wordmark, painted in the current text colour. */
-export function EmsworthLogo({ className }: { className?: string }) {
-  return (
-    <span role="img" aria-label="Emsworth" className={cn('block aspect-[948/198] bg-current', className)}
-      style={{ mask: 'url(/brand/emsworth-logo.svg) center / contain no-repeat', WebkitMask: 'url(/brand/emsworth-logo.svg) center / contain no-repeat' }} />
-  )
+export const COMPANY = 'Evergreen Fabric Process Pvt Ltd'
+export const ADDRESS = 'S.F. No. 177/A, 177/1A, 2B Pachankattupalayam, Arulpuram Post, Tiruppur - 641 605'
+
+/** The company's Eg mark on a white tile, so its blue and green stay true on any background. */
+export function Mark({ className }: { className?: string }) {
+  return <span className={cn('grid shrink-0 place-items-center rounded-lg bg-white p-1', className)}><img src="/brand/evergreen-mark.png" alt="Evergreen" className="w-full" /></span>
 }
 
-/** Wordmark with the product line beneath; tone 'light' on the green sidebar, 'dark' on the page. */
+/** Mark and company name; tone 'light' on the green sidebar, 'dark' on the page. */
 export function Brand({ tone = 'light', className }: { tone?: 'light' | 'dark'; className?: string }) {
   return (
-    <span className={cn('flex w-fit flex-col items-center gap-2', className)}>
-      <EmsworthLogo className={cn('w-40', tone === 'light' ? 'text-sand' : 'text-primary')} />
-      <span className={cn('text-center text-[11px] font-medium tracking-[0.18em] uppercase', tone === 'light' ? 'text-sidebar-foreground/60' : 'text-muted-foreground')}>Dye House ERP</span>
+    <span className={cn('flex w-fit items-center gap-3', className)}>
+      <Mark className={cn('size-12', tone === 'dark' && 'p-0')} />
+      <span className="grid text-left leading-tight">
+        <span className={cn('text-lg font-bold tracking-wide', tone === 'light' ? 'text-white' : 'text-primary')}>EVERGREEN</span>
+        <span className={cn('text-xs whitespace-nowrap', tone === 'light' ? 'text-white/70' : 'text-muted-foreground')}>Fabric Process Pvt Ltd</span>
+      </span>
     </span>
   )
 }

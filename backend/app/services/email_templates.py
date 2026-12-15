@@ -3,14 +3,14 @@ from html import escape
 
 from app.core.clock import IST
 
-PRODUCT = "Emsworth Dye House"
+PRODUCT = "Evergreen Fabric Process"
 INK = "#0c3c3a"
 INK_SOFT = "#16605b"
 SAND = "#ffeddf"
-LOGO_CID = "emsworth-logo"
+LOGO_CID = "evergreen-logo"
 FONT = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-TEAM_NAMES = {"stores": "Stores", "lab": "Lab", "dyeing": "Dyeing", "finishing": "Finishing", "qc": "Quality check",
-              "dispatch": "Dispatch", "manager": "Manager"}
+TEAM_NAMES = {"office": "Office", "lab": "Lab", "dyeing": "Dyeing", "finishing": "Hydro & dryer", "cropping": "Cropping",
+              "qc": "Checking", "dispatch": "Packing & delivery", "manager": "Manager"}
 
 
 def ist_stamp(moment: datetime | None = None) -> str:
@@ -43,7 +43,8 @@ def layout(label: str, title: str, body_html: str, footer: list[str], action: tu
 <tr><td align="center" style="padding:40px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e5e7eb;border-radius:18px">
 <tr><td align="center" style="background:{INK};border-radius:17px 17px 0 0;padding:26px 40px">
-<img src="cid:{LOGO_CID}" width="180" alt="Emsworth" style="display:block;width:180px;max-width:60%;height:auto;border:0">
+<img src="cid:{LOGO_CID}" width="72" alt="Evergreen" style="display:block;width:72px;height:auto;border:0;border-radius:14px">
+<div style="margin-top:12px;font-size:20px;font-weight:700;color:#ffffff">Evergreen Fabric Process</div>
 <div style="margin-top:8px;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:{SAND}">Dye House ERP</div></td></tr>
 <tr><td align="center" style="padding:24px 40px 0">{badge(label)}</td></tr>
 <tr><td align="center" style="padding:24px 40px 0;font-size:30px;font-weight:800;color:#111827;line-height:1.25">{escape(title)}</td></tr>
@@ -53,7 +54,7 @@ def layout(label: str, title: str, body_html: str, footer: list[str], action: tu
 <tr><td align="center" style="padding:24px 40px 8px;font-size:13px;color:#9ca3af;line-height:1.7">{notes}</td></tr>
 <tr><td align="center" style="padding:8px 40px 32px;font-size:12px;color:#c4c8cf">Sent on {ist_stamp()}</td></tr>
 </table>
-<div style="padding:20px 16px 0;font-size:12px;color:#9ca3af">Emsworth · Dye House ERP</div>
+<div style="padding:20px 16px 0;font-size:12px;color:#9ca3af">Evergreen Fabric Process Pvt Ltd · Pachankattupalayam, Tiruppur</div>
 </td></tr></table></body></html>"""
 
 

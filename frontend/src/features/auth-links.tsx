@@ -65,7 +65,7 @@ export function InvitePage() {
   const signedIn = useSignedIn()
   const join = useMutation({
     mutationFn: () => api.post('/api/auth/accept-invite', { token, username, password }),
-    onSuccess: () => { toast.success('Welcome to Emsworth Dye House'); signedIn() },
+    onSuccess: () => { toast.success('Welcome to Evergreen Fabric Process'); signedIn() },
     onError: (e: Error) => toast.error(e.message),
   })
   const mismatch = again.length > 0 && again !== password
