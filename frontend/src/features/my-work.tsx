@@ -9,7 +9,6 @@ import { Draggable, DropZone, useDragSensors } from '@/components/shared/dnd'
 import { Page } from '@/components/shared/page'
 import { Stat } from '@/components/shared/stat'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DoneDialog } from '@/features/forms'
 import { LotCard, Swatch } from '@/features/lot-card'
@@ -20,7 +19,7 @@ import { can, homeFor, useMe } from '@/lib/me'
 import { FLOOR_TEAMS } from '@/lib/roles'
 import type { OpenLot, Role, Todo } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { Spinner } from '@/components/ui/spinner'
+import { Loading, Spinner } from '@/components/ui/spinner'
 
 type Col = 'waiting' | 'in_progress' | 'done'
 type Focus = Col | 'late' | null
@@ -122,14 +121,12 @@ export function MyWorkPage() {
     <Page title={st?.roles[role] ?? ''}
       description={<>{viewing ? 'Team list' : 'My work'}{stageNames && ` · ${stageNames}`}. Press <b className="text-foreground">Start</b> when you pick a batch up and <b className="text-foreground">Done</b> when it is finished. It goes to the next team by itself.</>}
       actions={role === 'dyeing' && can(me, 'lots.create') && <Button size="lg" className="h-11 text-base" onClick={() => setPlanning(true)}><Plus />Plan batch</Button>}>
-      {data ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Waiting" value={data.waiting.length} active={focus === 'waiting'} onClick={() => pick('waiting')} />
-          <Stat label="In progress" value={data.in_progress.length} active={focus === 'in_progress'} onClick={() => pick('in_progress')} />
-          <Stat label="Past target" value={late} tone={late ? 'danger' : 'default'} active={focus === 'late'} onClick={() => pick('late')} />
-          <Stat label="Done today" value={data.done_today.length} tone="success" active={focus === 'done'} onClick={() => pick('done')} />
-        </div>
-      ) : <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[74px] rounded-xl" />)}</div>}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Waiting" value={data?.waiting.length ?? '–'} active={focus === 'waiting'} onClick={() => pick('waiting')} />
+        <Stat label="In progress" value={data?.in_progress.length ?? '–'} active={focus === 'in_progress'} onClick={() => pick('in_progress')} />
+        <Stat label="Past target" value={data ? late : '–'} tone={late ? 'danger' : 'default'} active={focus === 'late'} onClick={() => pick('late')} />
+        <Stat label="Done today" value={data?.done_today.length ?? '–'} tone={data ? 'success' : 'default'} active={focus === 'done'} onClick={() => pick('done')} />
+      </div>
       {focus && (
         <div className="-mt-2 flex items-center gap-2 text-sm text-muted-foreground">
           <span>{focus === 'late' ? 'Batches past their target time are outlined.' : 'One column highlighted.'}</span>
@@ -173,7 +170,7 @@ function Column({ id, title, count, empty, focus, onPick, children }: {
       </button>
       <DropZone id={id} disabled={id === 'waiting'} className="grid flex-1 content-start gap-3 rounded-b-xl px-3 pb-3">
         {count === 0 ? <div className="rounded-lg border border-dashed bg-card/60 px-4 py-8 text-center text-sm text-muted-foreground">{empty}</div> : children}
-        {count === undefined && [0, 1].map((i) => <Skeleton key={i} className="h-36 rounded-lg" />)}
+        {count === undefined && <Loading />}
       </DropZone>
     </section>
   )

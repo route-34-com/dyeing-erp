@@ -1,10 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Download, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { Page } from '@/components/shared/page'
+import { Loading } from '@/components/ui/spinner'
 import { Stat } from '@/components/shared/stat'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -27,7 +28,7 @@ function Panel({ title, sub, children, className }: { title: string; sub?: strin
 /** Which stage is slow, which batches ran late, and which needed a re-dye. */
 export function ReportPage() {
   const [days, setDays] = useState('7')
-  const { data } = useQuery({ queryKey: ['report', days], queryFn: () => api.get<Report>('/api/report', { days }) })
+  const { data, isPlaceholderData } = useQuery({ queryKey: ['report', days], queryFn: () => api.get<Report>('/api/report', { days }), placeholderData: keepPreviousData })
   const stages = data?.by_stage ?? []
   const done = stages.reduce((a, s) => a + s.done, 0)
   const late = stages.reduce((a, s) => a + s.late, 0)
@@ -49,13 +50,14 @@ export function ReportPage() {
           <TabsList><TabsTrigger value="1">24 hours</TabsTrigger><TabsTrigger value="7">7 days</TabsTrigger><TabsTrigger value="30">30 days</TabsTrigger></TabsList>
         </Tabs>
       </>}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {!data ? <Loading className="min-h-[60vh]" label="Loading report…" /> : <>
+      <div className={cn('grid grid-cols-2 gap-3 transition-opacity lg:grid-cols-4', isPlaceholderData && 'opacity-50')}>
         <Stat label="Stages finished" value={done} />
         <Stat label="Finished late" value={late} tone={late ? 'danger' : 'default'} hint={done ? `${Math.round((late / done) * 100)}%` : undefined} />
         <Stat label="Late right now" value={lateNow} tone={lateNow ? 'danger' : 'default'} />
         <Stat label="Re-dyes" value={data?.redyes.length ?? 0} tone={data?.redyes.length ? 'warning' : 'default'} />
       </div>
-      <div className="grid gap-4 xl:grid-cols-5">
+      <div className={cn('grid gap-4 transition-opacity xl:grid-cols-5', isPlaceholderData && 'opacity-50')}>
         <Panel title="Average time vs target" sub="Hours per stage" className="xl:col-span-2">
           <div className="h-72 px-2 py-4">
             <ResponsiveContainer>
@@ -123,6 +125,7 @@ export function ReportPage() {
           {data && !data.redyes.length && <div className="px-5 py-10 text-center text-sm text-muted-foreground">No re-dyes in this period.</div>}
         </Panel>
       </div>
+      </>}
     </Page>
   )
 }

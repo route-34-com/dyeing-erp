@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { TimeBar } from '@/components/shared/time-bar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Loading, Spinner } from '@/components/ui/spinner'
 import { JobCard } from '@/features/job-card'
 import { colourOf, RedyePill, Swatch } from '@/features/lot-card'
 import { api } from '@/lib/api'
@@ -25,7 +25,7 @@ export function LotPage() {
   const navigate = useNavigate()
   const { data: st } = useStages()
   const { data: lot } = useQuery({ queryKey: ['lot', id], queryFn: () => api.get<LotDetail>(`/api/lots/${id}`), refetchInterval: 10_000 })
-  if (!lot || !st) return <div className="grid gap-4"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></div>
+  if (!lot || !st) return <Loading className="min-h-[60vh]" label="Loading batch…" />
   const stages = st.stages.filter((s) => s.key !== 'cropping' || lot.cropping || lot.steps.some((x) => x.stage === 'cropping'))
   const current = stages.findIndex((s) => s.key === lot.stage)
   const finished = lot.stage === null
@@ -156,7 +156,7 @@ function JobSection({ lot }: { lot: LotDetail }) {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
         <h2 className="text-sm font-semibold">{lot.card} job card</h2>
         {mayEdit && (grams
-          ? <span className="flex gap-2"><Button variant="outline" size="sm" onClick={() => setGrams(null)}>Cancel</Button><Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>Save weights</Button></span>
+          ? <span className="flex gap-2"><Button variant="outline" size="sm" onClick={() => setGrams(null)}>Cancel</Button><Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending && <Spinner />}Save weights</Button></span>
           : <Button variant="outline" size="sm" onClick={() => setGrams(lot.job.map((b) => b.lines.map((l) => String(l.grams ?? ''))))}><Pencil />Correct weights</Button>)}
       </header>
       <JobCard baths={lot.job} grams={grams ?? undefined} onGrams={grams ? setGrams : undefined} className="px-2" />

@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import { Confirm } from '@/components/shared/confirm'
 import { Dropdown } from '@/components/shared/dropdown'
-import { Page } from '@/components/shared/page'
+import { LoadingRow, Page } from '@/components/shared/page'
 import { Stat } from '@/components/shared/stat'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -81,6 +81,7 @@ export function UsersPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
+            {!users && <LoadingRow span={5} />}
             {users?.map((u) => (
               <TableRow key={u.id}>
                 <TableCell className="pl-4">

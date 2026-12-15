@@ -5,14 +5,14 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 
 import { FieldGrid, FormDialog, type FormField } from '@/components/shared/fields'
-import { Page } from '@/components/shared/page'
+import { LoadingRow, Page } from '@/components/shared/page'
+import { Spinner } from '@/components/ui/spinner'
 import { Picker } from '@/components/shared/picker'
 import { Stat } from '@/components/shared/stat'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Swatch } from '@/features/lot-card'
 import { StatusPill } from '@/features/orders'
@@ -59,7 +59,7 @@ export function LabsPage() {
             <TableHead>Options</TableHead><TableHead>Needed by</TableHead>{prices && <TableHead className="text-right">Price / kg</TableHead>}<TableHead className="pr-4">Status</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {!labs && <TableRow><TableCell colSpan={8}><Skeleton className="h-32" /></TableCell></TableRow>}
+            {!labs && <LoadingRow span={8} />}
             {shown.map((l) => (
               <TableRow key={l.id} className="cursor-pointer" onClick={() => setOpen(l.id)}>
                 <TableCell className="pl-4"><button type="button" className="font-semibold">{l.lab_code}</button><div className="text-xs text-muted-foreground">{dayText(l.lab_date)}</div></TableCell>
@@ -100,7 +100,7 @@ function LabView({ lab, onClose, onEdit }: { lab: LabRecipe; onClose: () => void
             <section key={o.letter} className={cn('rounded-xl border p-3', o.letter === lab.picked && 'border-success ring-1 ring-success')}>
               <header className="mb-2 flex items-center justify-between"><h3 className="font-semibold">Option {o.letter}</h3>
                 {o.letter === lab.picked ? <span className="flex items-center gap-1 text-xs font-medium text-success"><Check className="size-4" />Buyer's choice</span>
-                  : <Button variant="outline" size="sm" disabled={move.isPending} onClick={() => move.mutate({ status: 'Approved', picked: o.letter })}>Buyer picked this</Button>}</header>
+                  : <Button variant="outline" size="sm" disabled={move.isPending} onClick={() => move.mutate({ status: 'Approved', picked: o.letter })}>{move.isPending && move.variables?.picked === o.letter && <Spinner />}Buyer picked this</Button>}</header>
               <ul className="grid gap-1">{o.dyes.map((d) => <li key={d.chemical_id} className="flex justify-between gap-3"><span className="min-w-0 truncate">{d.name}</span><span className="tabular-nums">{d.percent} %</span></li>)}</ul>
               <p className="mt-2 border-t pt-2 text-xs text-muted-foreground">{EXTRAS.filter(([key]) => o[key]).map(([key, name, unit]) => `${name} ${o[key]} ${unit}`).join(' · ') || 'No salt or alkali entered'}</p>
             </section>
@@ -109,14 +109,14 @@ function LabView({ lab, onClose, onEdit }: { lab: LabRecipe; onClose: () => void
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-4">
           <div className="flex flex-wrap gap-2">
-            {STATUSES.filter((s) => s !== lab.status && s !== 'Approved').map((s) => <Button key={s} variant="outline" disabled={move.isPending} onClick={() => move.mutate({ status: s })}>{s === 'In progress' ? 'Start lab work' : s === 'Pending' ? 'Back to pending' : s === 'Rejected' ? 'Buyer rejected' : 'Sent to buyer'}</Button>)}
+            {STATUSES.filter((s) => s !== lab.status && s !== 'Approved').map((s) => <Button key={s} variant="outline" disabled={move.isPending} onClick={() => move.mutate({ status: s })}>{move.isPending && move.variables?.status === s && <Spinner />}{s === 'In progress' ? 'Start lab work' : s === 'Pending' ? 'Back to pending' : s === 'Rejected' ? 'Buyer rejected' : 'Sent to buyer'}</Button>)}
           </div>
           <span className="flex gap-2"><Button variant="outline" nativeButton={false} render={<Link to={`/labs/${lab.id}/print`} />}><Printer />Shade card</Button>{onEdit && <Button onClick={onEdit}><Pencil />Edit</Button>}</span>
         </div>
         {can(me, 'prices.view') && (
           <form className="flex items-end gap-2 rounded-xl bg-muted/50 p-3" onSubmit={(e) => { e.preventDefault(); share.mutate() }}>
             <div className="grid flex-1 gap-1.5"><Label htmlFor="price">Approximate price per kg (₹)</Label><Input id="price" className="h-9 bg-card" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></div>
-            <Button type="submit" className="h-9" variant="outline" disabled={share.isPending || !price || price === String(lab.price_per_kg ?? '')}>Save price</Button>
+            <Button type="submit" className="h-9" variant="outline" disabled={share.isPending || !price || price === String(lab.price_per_kg ?? '')}>{share.isPending && <Spinner />}Save price</Button>
           </form>
         )}
       </DialogContent>

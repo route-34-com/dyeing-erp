@@ -2,10 +2,9 @@ import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 
 import { FieldGrid, FormDialog, type FormField } from '@/components/shared/fields'
-import { Page } from '@/components/shared/page'
+import { LoadingRow, Page } from '@/components/shared/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { kgText, matches, textValues, useNames, useSave } from '@/lib/records'
@@ -45,7 +44,7 @@ export function ListsPage() {
         <Table>
           <TableHeader><TableRow className="bg-muted/50 hover:bg-muted/50"><TableHead className="pl-4">Name</TableHead>{list.columns.map(([name]) => <TableHead key={name}>{name}</TableHead>)}<TableHead className="pr-4 text-right">In use</TableHead></TableRow></TableHeader>
           <TableBody>
-            {!data && <TableRow><TableCell colSpan={4}><Skeleton className="h-32" /></TableCell></TableRow>}
+            {!data && <LoadingRow span={4} />}
             {shown.map((n) => (
               <TableRow key={n.id} className={cn('cursor-pointer', !n.active && 'text-muted-foreground')} onClick={() => setEditing(n)}>
                 <TableCell className="pl-4"><button type="button" className="font-medium">{n.name}</button></TableCell>{list.columns.map(([name, of]) => <TableCell key={name}>{of(n)}</TableCell>)}

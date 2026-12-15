@@ -2,13 +2,12 @@ import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { FieldGrid, FormDialog, type FormField } from '@/components/shared/fields'
-import { Page } from '@/components/shared/page'
+import { LoadingRow, Page } from '@/components/shared/page'
 import { Picker } from '@/components/shared/picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { JobCard } from '@/features/job-card'
 import { Swatch } from '@/features/lot-card'
@@ -41,7 +40,7 @@ export function RecipesPage() {
             <TableHead className="pl-4">Recipe</TableHead><TableHead>Customer</TableHead><TableHead>Shade</TableHead><TableHead>Job card</TableHead><TableHead>Lab code</TableHead><TableHead className="pr-4 text-right">Baths</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {!recipes && <TableRow><TableCell colSpan={6}><Skeleton className="h-32" /></TableCell></TableRow>}
+            {!recipes && <LoadingRow span={6} />}
             {shown.map((r) => (
               <TableRow key={r.id} className="cursor-pointer" onClick={() => setOpen(r.id)}>
                 <TableCell className="pl-4"><button type="button" className="font-semibold">{r.recipe_code}</button><div className="text-xs text-muted-foreground">{dayText(r.recipe_date)}</div></TableCell>

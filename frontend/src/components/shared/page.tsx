@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Loading } from '@/components/ui/spinner'
+import { TableCell, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
 export function Page({ title, description, actions, tabs, children }: {
@@ -47,6 +49,11 @@ export function Section({ title, aside, children, className, padded = false }: {
 
 export function Note({ children }: { children: ReactNode }) {
   return <div className="rounded-lg border border-primary/20 bg-accent/60 px-4 py-3 text-sm text-accent-foreground">{children}</div>
+}
+
+/** A spinner across a table whose rows are still loading. */
+export function LoadingRow({ span }: { span: number }) {
+  return <TableRow className="hover:bg-transparent"><TableCell colSpan={span}><Loading label="Loading…" /></TableCell></TableRow>
 }
 
 export function Empty({ children }: { children: ReactNode }) {

@@ -4,11 +4,10 @@ import { useSearchParams } from 'react-router'
 
 import { Dropdown } from '@/components/shared/dropdown'
 import { FieldGrid, FormDialog, type FormField } from '@/components/shared/fields'
-import { Page } from '@/components/shared/page'
+import { LoadingRow, Page } from '@/components/shared/page'
 import { Stat } from '@/components/shared/stat'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Swatch } from '@/features/lot-card'
 import { PlanDialog } from '@/features/plan'
@@ -55,8 +54,8 @@ export function OrdersPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Running orders" value={orders ? all.filter(running).length : '–'} active={!status && focus === 'running'} onClick={() => pick('running')} />
         <Stat label="Still to plan" value={orders ? kgText(total(all, toPlan)) : '–'} active={!status && focus === 'plan'} onClick={() => pick('plan')} />
-        <Stat label="Past delivery date" value={all.filter(overdue).length} tone={all.some(overdue) ? 'danger' : 'default'} active={!status && focus === 'overdue'} onClick={() => pick('overdue')} />
-        <Stat label="Delivered" value={kgText(total(all, (o) => o.delivered_kg))} tone="success" active={status === 'Delivered'} onClick={() => setStatus(status === 'Delivered' ? '' : 'Delivered')} />
+        <Stat label="Past delivery date" value={orders ? all.filter(overdue).length : '–'} tone={all.some(overdue) ? 'danger' : 'default'} active={!status && focus === 'overdue'} onClick={() => pick('overdue')} />
+        <Stat label="Delivered" value={orders ? kgText(total(all, (o) => o.delivered_kg)) : '–'} tone="success" active={status === 'Delivered'} onClick={() => setStatus(status === 'Delivered' ? '' : 'Delivered')} />
       </div>
       <div className="flex flex-wrap gap-3">
         <span className="relative min-w-56 flex-1"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -70,7 +69,7 @@ export function OrdersPage() {
             <TableHead className="w-52">Progress</TableHead><TableHead>Delivery</TableHead><TableHead>Status</TableHead>{plan && <TableHead className="pr-4" />}
           </TableRow></TableHeader>
           <TableBody>
-            {!orders && <TableRow><TableCell colSpan={8}><Skeleton className="h-32" /></TableCell></TableRow>}
+            {!orders && <LoadingRow span={8} />}
             {shown.map((o) => (
               <TableRow key={o.id} className={cn(edit && 'cursor-pointer')} onClick={() => edit && setEditing(o)}>
                 <TableCell className="pl-4"><span className="font-semibold">{o.order_no}</span><div className="text-xs text-muted-foreground">{dayText(o.order_date)}</div></TableCell>

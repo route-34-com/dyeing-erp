@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 
 import { Page } from '@/components/shared/page'
 import { Stat } from '@/components/shared/stat'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Loading } from '@/components/ui/spinner'
 import { actionText } from '@/features/audit'
 import { Swatch } from '@/features/lot-card'
 import { api } from '@/lib/api'
@@ -23,7 +23,7 @@ export function DashboardPage() {
   const { data: d } = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<Dashboard>('/api/dashboard'), refetchInterval: 15_000 })
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-  if (!d) return <div className="grid gap-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-28" /><Skeleton className="h-48" /><Skeleton className="h-72" /></div>
+  if (!d) return <Loading className="min-h-[60vh]" label="Loading dashboard…" />
   const worst = [...d.by_stage].sort((a, b) => b.late - a.late || b.lots - a.lots)[0]
   const bottleneck = worst && (worst.late > 0 || worst.lots > 1) ? worst.key : null
   const b = d.before_floor

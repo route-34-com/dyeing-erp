@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Page, Section } from '@/components/shared/page'
+import { Loading } from '@/components/ui/spinner'
 import { TargetRow } from '@/features/targets'
 import { useStages } from '@/lib/hooks'
 import { currentPalette, type Palette, setPalette } from '@/lib/palette'
@@ -12,6 +13,7 @@ export function SettingsPage() {
   return (
     <Page title="Settings" description="How long each stage should take before a batch counts as late.">
       <Section title="Target times" aside="Past this, a batch shows as late">
+        {!st && <Loading />}
         <div className="divide-y">{st?.stages.map((s) => <TargetRow key={s.key} stage={s} who={st.roles[s.role]} />)}</div>
       </Section>
       <PaletteSwitch />

@@ -4,11 +4,10 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { FieldGrid, FormDialog, type FormField } from '@/components/shared/fields'
-import { Page } from '@/components/shared/page'
+import { LoadingRow, Page } from '@/components/shared/page'
 import { Stat } from '@/components/shared/stat'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api } from '@/lib/api'
@@ -36,9 +35,9 @@ export function GreyPage() {
       actions={edit && <Button size="lg" onClick={() => setEditing('new')}><PackagePlus />New grey inward</Button>}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Grey in stock" value={inwards ? kgText(stock.reduce((n, g) => n + g.balance_kg, 0)) : '–'} />
-        <Stat label="Rolls in stock" value={stock.reduce((n, g) => n + g.balance_rolls, 0)} />
-        <Stat label="Grey lots in stock" value={stock.length} />
-        <Stat label="Received today" value={kgText(today.reduce((n, g) => n + g.qty_kg, 0))} tone="success" />
+        <Stat label="Rolls in stock" value={inwards ? stock.reduce((n, g) => n + g.balance_rolls, 0) : '–'} />
+        <Stat label="Grey lots in stock" value={inwards ? stock.length : '–'} />
+        <Stat label="Received today" value={inwards ? kgText(today.reduce((n, g) => n + g.qty_kg, 0)) : '–'} tone="success" />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <span className="relative min-w-56 flex-1"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -52,7 +51,7 @@ export function GreyPage() {
             <TableHead className="text-right">Received</TableHead><TableHead className="text-right">Balance</TableHead><TableHead className="pr-4">Location</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {!inwards && <TableRow><TableCell colSpan={7}><Skeleton className="h-32" /></TableCell></TableRow>}
+            {!inwards && <LoadingRow span={7} />}
             {shown.map((g) => (
               <TableRow key={g.id} className={cn(edit && 'cursor-pointer')} onClick={() => edit && setEditing(g)}>
                 <TableCell className="pl-4"><span className="font-semibold">{g.grey_lot_no}</span><div className="text-xs text-muted-foreground">{dayText(g.inward_date)}</div></TableCell>

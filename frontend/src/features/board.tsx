@@ -5,11 +5,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { Draggable, DropZone, useDragSensors } from '@/components/shared/dnd'
-import { Page } from '@/components/shared/page'
+import { LoadingRow, Page } from '@/components/shared/page'
 import { Stat } from '@/components/shared/stat'
 import { TimeBar } from '@/components/shared/time-bar'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Loading } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BoardFilters, type BoardFilter, NO_FILTER, passes } from '@/features/board-filters'
@@ -77,7 +77,7 @@ export function BoardPage() {
           {focus && focus !== 'dispatched' && <Button variant="ghost" size="sm" onClick={() => setFocus(null)}><X />Show all</Button>}
         </div>
       )}
-      {view === 'board'
+      {!st ? <Loading label="Loading floor board…" /> : view === 'board'
         ? <BoardColumns stages={stages} lots={shown} loading={!data} focus={focus} matches={matches} />
         : <LotList stages={st?.stages ?? []} lots={focus && focus !== 'dispatched' ? shown.filter(matches) : shown} loading={!data} />}
       {data && data.dispatched.length > 0 && (
@@ -136,7 +136,7 @@ function BoardColumns({ stages, lots, loading, focus, matches }: {
                     <span className="rounded-md bg-card px-2 py-0.5 text-xs font-semibold tabular-nums ring-1 ring-border">{here.length}</span>
                   </Link>
                   <DropZone id={s.key} className="grid flex-1 content-start gap-2 rounded-b-xl px-2 pb-2">
-                    {loading && <Skeleton className="h-32 rounded-lg" />}
+                    {loading && <Loading className="min-h-32" />}
                     {here.map((l) => (
                       <div key={l.id} className={cn('rounded-lg transition', highlighting && (matches(l) ? cn('ring-2 ring-offset-2 ring-offset-muted', focus === 'late' ? 'ring-destructive' : 'ring-warning') : 'opacity-30'))}>
                         <Draggable id={String(l.id)}><LotCard lot={l} compact /></Draggable>
@@ -178,7 +178,7 @@ function LotList({ stages, lots, loading }: { stages: Stage[]; lots: OpenLot[]; 
           </TableRow>
         </TableHeader>
         <TableBody>
-          {loading && <TableRow><TableCell colSpan={8}><Skeleton className="h-24" /></TableCell></TableRow>}
+          {loading && <LoadingRow span={8} />}
           {rows.map((l) => (
             <TableRow key={l.id} onClick={() => navigate(`/lots/${l.id}`)} className={cn('cursor-pointer', l.late && 'bg-destructive/[0.04] hover:bg-destructive/[0.07]')}>
               <TableCell className={cn('pl-4 font-semibold', l.late && 'border-l-3 border-l-destructive pl-3.5')}>{l.lot_no}</TableCell>
