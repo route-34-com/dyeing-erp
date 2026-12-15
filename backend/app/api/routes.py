@@ -4,6 +4,7 @@ from app import flow
 from app.api.deps import Conn, CurrentPerson, allowed
 from app.services.permissions import can
 from app.core.errors import HttpError
+from app.core.values import number
 from app.db.rows import run, scalar
 from app.services.audit import record
 
@@ -17,7 +18,7 @@ def stages(conn: Conn):
 
 @router.put("/stages/{key}")
 def set_target(key: str, person: allowed("targets.edit"), conn: Conn, body: dict = Body(...)):
-    hours = float(body.get("target_hours") or 0)
+    hours = number(body.get("target_hours") or 0, "Target hours")
     if not 0 < hours <= 500:
         raise HttpError(400, "Target hours must be more than 0")
     old = scalar(conn, "SELECT target_hours FROM stages WHERE key = ?", (key,))

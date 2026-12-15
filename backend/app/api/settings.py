@@ -5,7 +5,7 @@ from app.api.deps import Conn, allowed
 Manager = allowed("settings.manage")
 from app.core.errors import HttpError
 from app.services.access import clean_email
-from app.services.audit import record
+from app.services.audit import record, record_refused
 from app.services.email_templates import test_email
 from app.services.mailer import MailError, email_status, send_mail
 
@@ -23,7 +23,7 @@ def email_test(person: Manager, conn: Conn, body: dict = Body(...)):
     try:
         sent = send_mail(to, *test_email(person["name"]))
     except MailError as exc:
-        record(conn, person, "email.test", None, None, to, {"to": to, "sent": False}, person["ip"])
+        record_refused(person, "email.test", None, None, to, {"to": to, "sent": False}, person["ip"])
         raise HttpError(502, "The email could not be sent. Check the SMTP settings.") from exc
     if not sent:
         raise HttpError(400, "Email is not set up. Add the SMTP settings first.")
