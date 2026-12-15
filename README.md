@@ -44,4 +44,4 @@ DATABASE_URL=postgresql://… .venv/bin/python -m pytest -q
 ## Deploy
 
 Vercel deploys every push to `main` (Git connection). GitHub Actions runs the tests on every push and pull request.
-Live: https://dyeing-erp.vercel.app · https://emsworth-erp.route34solutions.com
+Live: https://dyeing-erp.vercel.app · https://evergreen-erp.route34solutions.com
