@@ -26,27 +26,44 @@ export function DashboardPage() {
   if (!d) return <div className="grid gap-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-28" /><Skeleton className="h-48" /><Skeleton className="h-72" /></div>
   const worst = [...d.by_stage].sort((a, b) => b.late - a.late || b.lots - a.lots)[0]
   const bottleneck = worst && (worst.late > 0 || worst.lots > 1) ? worst.key : null
+  const b = d.before_floor
+  const before: [string, string, string | number, string, boolean][] = [
+    ['/orders', 'Running orders', b.orders_open, b.orders_overdue ? `${b.orders_overdue} past delivery date` : 'none past date', b.orders_overdue > 0],
+    ['/orders?show=plan', 'Still to plan', kg(b.kg_to_plan), 'not in a batch yet', false],
+    ['/grey', 'Grey in stock', kg(b.grey_kg), 'ready for batches', false],
+    ['/labs', 'Lab dips open', b.labs_open, `${b.labs_with_buyer} with the buyer`, false],
+  ]
   return (
-    <Page title={`${greeting}, ${me?.name.split(' ')[0] ?? ''}`} description="The whole floor end to end. Updates every 15 seconds.">
+    <Page title={`${greeting}, ${me?.name.split(' ')[0] ?? ''}`} description="Orders to delivery on one page. Updates every 15 seconds.">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         <Stat label="On the floor" value={d.on_floor} hint={kg(d.kg_on_floor)} />
-        <Stat label="Past target" value={d.late} tone={d.late ? 'danger' : 'default'} hint={d.on_floor ? `${Math.round((d.late / d.on_floor) * 100)}% of lots` : undefined} />
-        <Stat label="Being re-dyed" value={d.redyes} tone={d.redyes ? 'warning' : 'default'} />
-        <Stat label="Steps done today" value={d.done_today} />
-        <Stat label="Dispatched · 7 days" value={d.dispatched_week} tone="success" hint={kg(d.kg_dispatched_week)} />
-        <Stat label="Lead time · 30 days" value={d.lead_time_hours != null ? hoursText(d.lead_time_hours) : '—'} hint="Grey in → dispatched" />
-        <Stat label="QC first pass" value={d.qc_first_pass != null ? `${d.qc_first_pass}%` : '—'} tone={d.qc_first_pass != null && d.qc_first_pass < 90 ? 'warning' : 'success'} hint="Last 30 days" />
+        <Stat label="Past target" value={d.late} tone={d.late ? 'danger' : 'default'} hint={d.on_floor ? `${Math.round((d.late / d.on_floor) * 100)}% of batches` : undefined} />
+        <Stat label="Re-dyeing" value={d.redyes} tone={d.redyes ? 'warning' : 'default'} />
+        <Stat label="Done today" hint="steps" value={d.done_today} />
+        <Stat label="Delivered"  value={d.dispatched_week} tone="success" hint={`${kg(d.kg_dispatched_week)} · 7 days`} />
+        <Stat label="Lead time" value={d.lead_time_hours != null ? hoursText(d.lead_time_hours) : '—'} hint="Plan to delivery" />
+        <Stat label="First-time pass" value={d.qc_first_pass != null ? `${d.qc_first_pass}%` : '—'} tone={d.qc_first_pass != null && d.qc_first_pass < 90 ? 'warning' : 'success'} hint="Last 30 days" />
       </div>
+
+      <nav aria-label="Before the floor" className="grid overflow-hidden rounded-xl border bg-border shadow-xs sm:grid-cols-2 sm:gap-px xl:grid-cols-4">
+        {before.map(([to, name, value, hint, bad]) => (
+          <Link key={name} to={to} className="group flex items-center gap-3 border-b bg-card px-5 py-3.5 transition last:border-b-0 hover:bg-muted/50 sm:border-b-0">
+            <span className="min-w-0 flex-1"><span className="block text-sm text-muted-foreground">{name}</span><span className="text-lg font-semibold tabular-nums">{value}</span>
+              <span className={cn('ml-2 text-xs', bad ? 'font-medium text-destructive' : 'text-muted-foreground')}>{hint}</span></span>
+            <ChevronRight className="size-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </Link>
+        ))}
+      </nav>
 
       <section className="rounded-xl border bg-card p-5 shadow-xs transition-shadow duration-150 hover:shadow-md">
         <div className="mb-4 flex items-baseline justify-between gap-3">
           <h2 className="text-base font-semibold">Pipeline</h2>
           <Link to="/board" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">Open floor board<ChevronRight className="size-4" /></Link>
         </div>
-        <ol className="grid gap-2 md:grid-cols-6">
+        <ol className="grid gap-2 md:grid-cols-4 xl:grid-cols-7">
           {d.by_stage.map((s, i) => (
             <li key={s.key} className="relative">
-              <Link to={`/people/${teamOf(s.key)}`} className={cn('flex h-full flex-col gap-2 rounded-lg border p-3 transition hover:-translate-y-0.5 hover:shadow-md',
+              <Link to={`/people/${s.role}`} className={cn('flex h-full flex-col gap-2 rounded-lg border p-3 transition hover:-translate-y-0.5 hover:shadow-md',
                 s.key === bottleneck ? 'border-destructive/50 bg-destructive/[0.04]' : 'bg-background')}>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground"><span className="grid size-5 place-items-center rounded bg-primary text-[11px] font-semibold text-primary-foreground">{i + 1}</span>Target {s.target_hours} h</span>
                 <span className="truncate font-medium">{s.name}</span>
@@ -54,7 +71,7 @@ export function DashboardPage() {
                 <span className="text-xs text-muted-foreground">{kg(s.kg)}</span>
                 <span className={cn('mt-auto text-xs font-medium', s.late ? 'text-destructive' : 'text-success')}>{s.late ? `${s.late} late` : 'On time'}{s.key === bottleneck && ' · bottleneck'}</span>
               </Link>
-              {i < d.by_stage.length - 1 && <ArrowRight className="absolute top-1/2 -right-2.5 z-10 hidden size-4 -translate-y-1/2 rounded-full bg-card text-muted-foreground md:block" />}
+              {i < d.by_stage.length - 1 && <ArrowRight className="absolute top-1/2 -right-2.5 z-10 hidden size-4 -translate-y-1/2 rounded-full bg-card text-muted-foreground xl:block" />}
             </li>
           ))}
         </ol>
@@ -62,7 +79,7 @@ export function DashboardPage() {
 
       <div className="grid gap-4 xl:grid-cols-5">
         <section className="rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md xl:col-span-3">
-          <header className="border-b px-5 py-3"><h2 className="text-base font-semibold">Lots in and out</h2><p className="text-xs text-muted-foreground">Registered vs dispatched, last 7 days</p></header>
+          <header className="border-b px-5 py-3"><h2 className="text-base font-semibold">Batches in and out</h2><p className="text-xs text-muted-foreground">Planned vs delivered, last 7 days</p></header>
           <div className="h-64 px-2 py-4">
             <ResponsiveContainer>
               <BarChart data={d.throughput.map((t) => ({ ...t, label: day(t.day) }))} margin={{ left: -20, right: 8 }}>
@@ -71,8 +88,8 @@ export function DashboardPage() {
                 <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} />
                 <Tooltip cursor={{ fill: 'var(--muted)' }} contentStyle={{ borderRadius: 10, border: '1px solid var(--border)', fontSize: 12 }} />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="in" name="In" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="out" name="Dispatched" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="in" name="Planned" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={false} dataKey="out" name="Delivered" fill="var(--primary)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -118,6 +135,3 @@ export function DashboardPage() {
     </Page>
   )
 }
-
-const TEAM: Record<string, string> = { inward: 'stores', lab: 'lab', dyeing: 'dyeing', finishing: 'finishing', qc: 'qc', dispatch: 'dispatch' }
-const teamOf = (stage: string) => TEAM[stage] ?? stage

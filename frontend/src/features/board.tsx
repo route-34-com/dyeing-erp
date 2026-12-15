@@ -27,7 +27,7 @@ const VIEW_KEY = 'dye.board.view'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 
-/** Manager's floor board: every lot where it is right now, as stage columns or one list. */
+/** Manager's floor board: every batch where it is right now, as stage columns or one list. */
 export function BoardPage() {
   const { data: st } = useStages()
   const { data } = useQuery({ queryKey: ['board'], queryFn: () => api.get<Board>('/api/board'), refetchInterval: 10_000 })
@@ -49,10 +49,10 @@ export function BoardPage() {
   const filtered = Object.values(filter).some(Boolean)
 
   return (
-    <Page title="Floor board" description="Where every lot is right now. Updates every 10 seconds."
+    <Page title="Floor board" description="Where every batch is right now. Updates every 10 seconds."
       actions={<>
-        <Button variant="outline" disabled={!data} onClick={() => downloadCsv('lots-on-floor', [
-          ['Lot', 'Party', 'Fabric', 'Colour', 'Grey kg', 'Stage', 'Status', 'Hours at stage', 'Target hours', 'Late', 'Re-dyes', 'Due'],
+        <Button variant="outline" disabled={!data} onClick={() => downloadCsv('batches-on-floor', [
+          ['Batch', 'Customer', 'Fabric', 'Colour', 'Grey kg', 'Stage', 'Status', 'Hours at stage', 'Target hours', 'Late', 'Re-dyes', 'Due'],
           ...shown.map((l) => [l.lot_no, l.party, l.fabric, l.colour, l.grey_kg, st?.stages.find((s) => s.key === l.stage)?.name,
             l.started_at ? 'In progress' : 'Waiting', l.hours, l.target_hours, l.late ? 'Yes' : 'No', l.redyes, l.due_date ?? '']),
         ])}><Download />Export CSV</Button>
@@ -64,10 +64,10 @@ export function BoardPage() {
         </Tabs>
       </>}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Lots on the floor" value={data ? lots.length : '–'} active={focus === null && !!data} onClick={() => setFocus(null)} />
+        <Stat label="On the floor" value={data ? lots.length : '–'} active={focus === null && !!data} onClick={() => setFocus(null)} />
         <Stat label="Past target time" value={data ? late : '–'} tone={late ? 'danger' : 'default'} active={focus === 'late'} onClick={() => pick('late')} />
-        <Stat label="Being re-dyed" value={data ? redyes : '–'} tone={redyes ? 'warning' : 'default'} active={focus === 'redye'} onClick={() => pick('redye')} />
-        <Stat label="Dispatched" hint="Last 7 days" value={data ? data.dispatched.length : '–'} tone="success" active={focus === 'dispatched'} onClick={() => pick('dispatched')} />
+        <Stat label="Re-dyeing" value={data ? redyes : '–'} tone={redyes ? 'warning' : 'default'} active={focus === 'redye'} onClick={() => pick('redye')} />
+        <Stat label="Delivered" hint="Last 7 days" value={data ? data.dispatched.length : '–'} tone="success" active={focus === 'dispatched'} onClick={() => pick('dispatched')} />
       </div>
       <BoardFilters value={filter} onChange={setFilter} lots={lots} teams={teams} />
       {(filtered || (focus && focus !== 'dispatched')) && (
@@ -83,7 +83,7 @@ export function BoardPage() {
       {data && data.dispatched.length > 0 && (
         <section id="dispatched" className={cn('rounded-xl border bg-card transition', focus === 'dispatched' && 'border-success ring-2 ring-success/30')}>
           <header className="flex items-baseline gap-2 border-b px-4 py-3">
-            <h2 className="text-sm font-semibold">Dispatched</h2>
+            <h2 className="text-sm font-semibold">Delivered</h2>
             <span className="text-xs text-muted-foreground">last 7 days</span>
           </header>
           <div className="flex flex-wrap gap-2 p-3">
@@ -142,7 +142,7 @@ function BoardColumns({ stages, lots, loading, focus, matches }: {
                         <Draggable id={String(l.id)}><LotCard lot={l} compact /></Draggable>
                       </div>
                     ))}
-                    {!loading && !here.length && <div className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">No lots here</div>}
+                    {!loading && !here.length && <div className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">No batches here</div>}
                   </DropZone>
                 </section>
               )
@@ -167,8 +167,8 @@ function LotList({ stages, lots, loading }: { stages: Stage[]; lots: OpenLot[]; 
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50 hover:bg-muted/50">
-            <TableHead className="pl-4">Lot</TableHead>
-            <TableHead>Party</TableHead>
+            <TableHead className="pl-4">Batch</TableHead>
+            <TableHead>Customer</TableHead>
             <TableHead>Colour</TableHead>
             <TableHead className="text-right">Grey kg</TableHead>
             <TableHead>Stage</TableHead>
@@ -191,7 +191,7 @@ function LotList({ stages, lots, loading }: { stages: Stage[]; lots: OpenLot[]; 
               <TableCell className="pr-4 whitespace-nowrap">{l.due_date ? day(l.due_date) : <span className="text-muted-foreground">—</span>}</TableCell>
             </TableRow>
           ))}
-          {!loading && !rows.length && <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">No lots match.</TableCell></TableRow>}
+          {!loading && !rows.length && <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">No batches match.</TableCell></TableRow>}
         </TableBody>
       </Table>
     </div>

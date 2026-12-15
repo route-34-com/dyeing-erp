@@ -18,11 +18,14 @@ const ACTIONS: Record<string, string> = {
   'user.invite_link_invalid': 'opened an expired invitation link', 'user.joined': 'joined as',
   'user.reset_link': 'sent a password reset link to', 'user.reset_requested': 'asked to reset the password for',
   'user.reset_done': 'set a new password for', 'user.change': 'changed', 'user.remove': 'removed',
-  'user.admin_created': 'created the admin account', 'lot.create': 'registered lot', 'lot.start': 'started',
-  'lot.done': 'finished', 'lot.fail_qc': 'failed QC on', 'lot.move': 'moved', 'stage.target': 'changed the target time of',
+  'user.admin_created': 'created the admin account', 'lot.create': 'planned batch', 'lot.start': 'started',
+  'lot.done': 'finished', 'lot.fail_qc': 'failed', 'lot.move': 'moved', 'lot.job': 'corrected the job card of', 'stage.target': 'changed the target time of',
   'email.test': 'sent a test email to', 'access.denied': 'was refused at',
+  'order.create': 'added order', 'order.change': 'changed order', 'inward.create': 'received grey lot', 'inward.change': 'changed grey lot',
+  'lab.create': 'added lab recipe', 'lab.change': 'changed lab recipe', 'lab.status': 'updated lab recipe', 'lab.price': 'priced lab recipe',
+  'recipe.create': 'added recipe', 'recipe.change': 'changed recipe', 'list.add': 'added to the lists:', 'list.change': 'changed in the lists:',
 }
-const GROUPS: [string, string][] = [['lot', 'Lot work'], ['user', 'People & access'], ['auth', 'Sign-ins'], ['setting', 'Settings'], ['access', 'Blocked attempts']]
+const GROUPS: [string, string][] = [['lot', 'Batch work'], ['office', 'Orders & recipes'], ['user', 'People & access'], ['auth', 'Sign-ins'], ['setting', 'Settings'], ['access', 'Blocked attempts']]
 
 export const actionText = (e: AuditEntry) => ACTIONS[e.action] ?? e.action
 
@@ -64,12 +67,14 @@ function dayTitle(iso: string) {
   return d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 }
 const KIND: Record<string, [string, string]> = {
-  lot: ['Lot work', 'bg-primary/10 text-primary'], user: ['People', 'bg-muted text-foreground'],
+  lot: ['Batch work', 'bg-primary/10 text-primary'],
+  order: ['Order', 'bg-success/10 text-success'], inward: ['Grey', 'bg-success/10 text-success'], lab: ['Lab', 'bg-success/10 text-success'],
+  recipe: ['Recipe', 'bg-success/10 text-success'], list: ['List', 'bg-muted text-foreground'], user: ['People', 'bg-muted text-foreground'],
   auth: ['Sign-in', 'bg-muted text-muted-foreground'], stage: ['Setting', 'bg-warning/15 text-warning-foreground'],
   email: ['Setting', 'bg-warning/15 text-warning-foreground'], access: ['Blocked', 'bg-destructive/10 text-destructive'],
 }
 
-/** Who did what, when, to which lot or person, with every value; newest first. */
+/** Who did what, when, to which batch or person, with every value; newest first. */
 export function AuditPage() {
   const [filter, setFilter] = useState({ q: '', person: '', group: '', from: '', to: '' })
   const set = (k: keyof typeof filter) => (v: string) => setFilter({ ...filter, [k]: v })
@@ -85,17 +90,17 @@ export function AuditPage() {
   const active = Object.values(filter).some(Boolean)
   const groups = [...entries.reduce((m, e) => m.set(dayKey(e.at), [...(m.get(dayKey(e.at)) ?? []), e]), new Map<string, AuditEntry[]>())]
   return (
-    <Page title="Audit Trail" description="Every sign-in, change and lot movement, with who did it, when, the values and where from."
+    <Page title="Audit Trail" description="Every sign-in, change and batch movement, with who did it, when, the values and where from."
       actions={<Button variant="outline" nativeButton={false} render={<a href={`/api/audit/export${qs(filter)}`} download />}><Download />Export CSV</Button>}>
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 shadow-xs transition-shadow duration-150 hover:shadow-md">
         <label className="grid min-w-56 flex-1 gap-1 text-xs font-medium text-muted-foreground">Search
           <span className="relative"><Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-            <Input className="h-10 pl-8" placeholder="Lot no., person, value…" value={filter.q} onChange={(e) => set('q')(e.target.value)} /></span>
+            <Input className="h-10 pl-8" placeholder="Batch, order, person, value…" value={filter.q} onChange={(e) => set('q')(e.target.value)} /></span>
         </label>
         <label className="grid w-48 gap-1 text-xs font-medium text-muted-foreground">Person
-          <Dropdown className="h-10" value={filter.person} onChange={set('person')} blank="Everyone" options={(people ?? []).map((p) => [p.id, p.name])} /></label>
+          <Dropdown className="data-[size=default]:h-10" value={filter.person} onChange={set('person')} blank="Everyone" options={(people ?? []).map((p) => [p.id, p.name])} /></label>
         <label className="grid w-48 gap-1 text-xs font-medium text-muted-foreground">Type
-          <Dropdown className="h-10" value={filter.group} onChange={set('group')} blank="Everything" options={GROUPS} /></label>
+          <Dropdown className="data-[size=default]:h-10" value={filter.group} onChange={set('group')} blank="Everything" options={GROUPS} /></label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">From<Input type="date" className="h-10 w-40" value={filter.from} onChange={(e) => set('from')(e.target.value)} /></label>
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">To<Input type="date" className="h-10 w-40" value={filter.to} onChange={(e) => set('to')(e.target.value)} /></label>
         {active && <Button variant="ghost" className="h-10" onClick={() => setFilter({ q: '', person: '', group: '', from: '', to: '' })}><X />Clear</Button>}

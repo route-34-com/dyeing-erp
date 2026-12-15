@@ -3,13 +3,13 @@ import { ChevronDown, ClipboardList, History, LayoutDashboard, LogOut, SquareKan
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
-import { Brand, EmsworthLogo } from '@/components/shared/brand'
+import { Brand, Mark } from '@/components/shared/brand'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { api } from '@/lib/api'
 import { useStages } from '@/lib/hooks'
-import { can, useMeQuery, useSignOut } from '@/lib/me'
-import { ROLE_ICON, ROLE_ORDER } from '@/lib/roles'
+import { can, homeFor, useMeQuery, useSignOut } from '@/lib/me'
+import { FLOOR_TEAMS, officePages, ROLE_ICON } from '@/lib/roles'
 import type { Board, Me, Role, Todo } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Loading } from '@/components/ui/spinner'
@@ -80,26 +80,23 @@ export function Layout() {
   )
 }
 
-/** Team accounts use one screen, so a slim top bar replaces the sidebar and the work gets the full width. */
+/** Team accounts use a few screens, so a slim top bar replaces the sidebar and the work gets the full width. */
 function WorkerLayout({ me, keep }: { me: Me; keep?: { zoom: number } }) {
   const signOut = useSignOut()
   const { data: st } = useStages()
-  const { data: todo } = useQuery({ queryKey: ['todo', me.role], queryFn: () => api.get<Todo>(`/api/todo/${me.role}`), refetchInterval: 10_000 })
+  const { data: todo } = useQuery({ queryKey: ['todo', me.role], queryFn: () => api.get<Todo>(`/api/todo/${me.role}`), refetchInterval: 10_000, enabled: can(me, 'lists.view_own') })
+  const pages = [...(can(me, 'lists.view_own') ? [{ to: '/my', label: 'My work', icon: ClipboardList }] : []), ...officePages(me)]
   const late = todo ? [...todo.waiting, ...todo.in_progress].filter((l) => l.late).length : 0
   const team = st?.roles[me.role] ?? me.role
   return (
     <div className="min-h-svh">
       <header style={keep} className="sticky top-0 z-20 bg-sidebar text-white">
         <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-10">
-          <NavLink to="/my" className="flex flex-col items-center gap-1" aria-label="My work">
-            <EmsworthLogo className="w-28 text-sand sm:w-32" />
-            <span className="hidden text-[9px] font-medium tracking-[0.2em] text-white/60 uppercase sm:block">Dye House ERP</span>
+          <NavLink to={homeFor(me)} aria-label="Home">
+            <Mark className="size-10 sm:hidden" /><Brand className="hidden sm:flex" />
           </NavLink>
           <span className="hidden h-8 w-px bg-white/15 sm:block" />
-          <NavLink to="/my" className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate text-base font-semibold">{team}</span>
-            <span className="hidden text-sm text-white/60 md:inline">My work</span>
-          </NavLink>
+          <span className="min-w-0 truncate text-base font-semibold">{team}</span>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             {late > 0 && <span title={`${late} past target`} className="rounded-md bg-destructive px-2 py-1 text-xs font-semibold tabular-nums">{late} late</span>}
             <DropdownMenu>
@@ -116,6 +113,17 @@ function WorkerLayout({ me, keep }: { me: Me; keep?: { zoom: number } }) {
             </DropdownMenu>
           </div>
         </div>
+        {pages.length > 1 && (
+          <nav className="border-t border-white/10 [scrollbar-width:none] overflow-x-auto">
+            <div className="mx-auto flex max-w-[1500px] gap-1 px-2 sm:px-4 lg:px-8">
+              {pages.map(({ to, label, icon: Icon }) => (
+                <NavLink key={to} to={to} className={({ isActive }) => cn('flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm text-white/75 transition hover:text-white', isActive && 'border-sand font-medium text-white')}>
+                  <Icon className="size-4" />{label}
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+        )}
       </header>
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-[1500px]"><Outlet /></div>
@@ -138,7 +146,8 @@ function Sidebar({ me, onPick, compact = false, pinned, onPin }: { me: Me; onPic
       { to: '/board', label: 'Floor board', icon: SquareKanban, count: board?.lots.length },
       { to: '/report', label: 'Late report', icon: TriangleAlert, late: board?.lots.filter((l) => l.late).length },
     ] })
-    groups.push({ title: 'Production', items: ROLE_ORDER.filter((r) => r !== 'manager').map((r) => {
+    groups.push({ title: 'Orders & recipes', items: officePages(me) })
+    groups.push({ title: 'Production', items: FLOOR_TEAMS.map((r) => {
       const here = teamLots(r)
       return { to: `/people/${r}`, label: st?.roles[r] ?? r, icon: ROLE_ICON[r], count: here?.length, late: here?.filter((l) => l.late).length }
     }) })
@@ -153,8 +162,8 @@ function Sidebar({ me, onPick, compact = false, pinned, onPin }: { me: Me; onPic
   if (admin.length) groups.push({ title: 'Administration', items: admin })
   return (
     <div className="flex h-full w-[17.5rem] flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex h-24 shrink-0 items-center gap-2 border-b border-sidebar-border px-5">
-        {compact ? <img src="/brand/emsworth-mark.svg" alt="Emsworth" className="-ml-1.5 size-9 rounded-lg" /> : <Brand />}
+      <div className="flex h-22 shrink-0 items-center gap-2 border-b border-sidebar-border px-4">
+        {compact ? <Mark className="-ml-1.5 size-9" /> : <Brand />}
         {onPin && !compact && (
           <button type="button" onClick={() => onPin(!pinned)} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar open'} title={pinned ? 'Unpin sidebar' : 'Pin sidebar open'}
             className="ml-auto grid size-8 place-items-center rounded-lg text-sidebar-foreground/60 transition hover:bg-sidebar-accent hover:text-white">
@@ -162,14 +171,14 @@ function Sidebar({ me, onPick, compact = false, pinned, onPin }: { me: Me; onPic
           </button>
         )}
       </div>
-      <nav className="flex-1 overflow-y-auto px-3 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav className="flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {groups.map((g, i) => (
-          <div key={g.title ?? i} className={cn(i > 0 && 'mt-7')}>
-            {g.title && (compact ? <div className="mx-3 mb-2 border-t border-sidebar-border" /> : <p className="mb-2 px-3 text-xs font-semibold tracking-wider text-white/60 uppercase">{g.title}</p>)}
-            <ul className="grid gap-1">
+          <div key={g.title ?? i} className={cn(i > 0 && 'mt-4')}>
+            {g.title && (compact ? <div className="mx-3 mb-2 border-t border-sidebar-border" /> : <p className="mb-1.5 px-3 text-xs font-semibold tracking-wider text-white/60 uppercase">{g.title}</p>)}
+            <ul className="grid gap-0.5">
               {g.items.map(({ to, label, icon: Icon, count, late }) => (
                 <li key={to}>
-                  <NavLink to={to} onClick={onPick} title={compact ? label : undefined} className={({ isActive }) => cn('flex h-11 items-center gap-3.5 rounded-lg px-3 text-base text-white transition hover:bg-sidebar-accent',
+                  <NavLink to={to} onClick={onPick} title={compact ? label : undefined} className={({ isActive }) => cn('flex h-9 items-center gap-3 rounded-lg px-3 text-[15px] text-white transition hover:bg-sidebar-accent',
                     isActive && 'bg-sidebar-accent font-medium text-white')}>
                     <Icon className="size-5 shrink-0" />
                     <span className={cn('min-w-0 flex-1 truncate', compact && 'invisible')}>{label}</span>

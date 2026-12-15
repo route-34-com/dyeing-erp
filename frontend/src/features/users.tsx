@@ -120,7 +120,7 @@ export function UsersPage() {
       {editing && <EditDialog user={editing} onClose={() => setEditing(null)} />}
       {removing && (
         <Confirm title={`Remove ${removing.name}?`} action="Remove" busy={remove.isPending} onClose={() => setRemoving(null)} onConfirm={() => remove.mutate(removing)}>
-          They can no longer sign in. Lots they worked on keep their name in the history. This can't be undone.
+          They can no longer sign in. Batches they worked on keep their name in the history. This can't be undone.
         </Confirm>
       )}
       {link && <LinkDialog title={link.title} result={link.result} onClose={() => setLink(null)} />}
