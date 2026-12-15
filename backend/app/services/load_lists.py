@@ -32,13 +32,21 @@ def floor_staff(entries: list[dict]) -> list[dict]:
             and (name := " ".join(str(entry.get("First Name") or "").split()))]
 
 
+def suppliers(folder: Path) -> list[str]:
+    """Return suppliers from the supplier list and the supplier address list, each name once."""
+    found = names(sheet(folder / "Supplier.xlsx"), "Supplier Name") if (folder / "Supplier.xlsx").exists() else []
+    found += names(sheet(folder / "Supplier Master.xlsx"), "Link Name (Links)")
+    seen: set[str] = set()
+    return [n for n in found if not (n.lower() in seen or seen.add(n.lower()))]
+
+
 def load_folder(conn: Connection, folder: Path) -> dict:
     """Add every name not already listed; returns how many were added and which items were left out."""
     materials = [e for e in sheet(folder / "Item Master.xlsx") if e.get("Item Group") == "Raw Material"]
     items = names(materials, "Item Name")
     left_out = [n for n in items if n.lower() in SAMPLE_ITEMS or " dyed " in n.lower()]
     wanted = {"customers": [{"name": n} for n in names(sheet(folder / "F_ Customer.xlsx"), "Customer Name")],
-              "suppliers": [{"name": n} for n in names(sheet(folder / "Supplier Master.xlsx"), "Link Name (Links)")],
+              "suppliers": [{"name": n} for n in suppliers(folder)],
               "chemicals": [{"name": n, "kind": "Dye" if n.upper().startswith(DYE_RANGES) else "Chemical"}
                             for n in items if n not in left_out],
               "locations": [{"name": n} for n in names(sheet(folder / "WAREHOUSE Master.xlsx"), "Warehouse Name")],

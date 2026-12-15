@@ -35,6 +35,25 @@ export function PickPage() {
   const open = meta ? !meta.auth_required : false
   if (me) return <Navigate to={homeFor(me)} replace />
   if (isLoading) return <Loading className="min-h-svh" />
+  if (open && meta && meta.demo_accounts.length > 0) {
+    return (
+      <AuthShell>
+        <div className="text-center">
+          <h1 className="text-2xl font-semibold tracking-tight">Who are you?</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Tap your team to go in.</p>
+        </div>
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          {meta.demo_accounts.map((a, i) => (
+            <Button key={a.username} type="button" variant={a.username === 'manager' ? 'default' : 'outline'}
+              className={(a.username === 'manager' || (i === meta.demo_accounts.length - 2 && i % 2 === 0) ? 'col-span-2 ' : '') + 'h-14 text-base font-semibold'}
+              disabled={login.isPending} onClick={() => login.mutate({ username: a.username, password: meta.demo_password ?? '' })}>
+              {login.isPending && login.variables?.username === a.username && <Spinner />}{a.team}
+            </Button>
+          ))}
+        </div>
+      </AuthShell>
+    )
+  }
   return (
     <AuthShell>
       <form className="grid gap-4" onSubmit={(e) => {
