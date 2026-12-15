@@ -1,6 +1,6 @@
 export type Role = 'stores' | 'lab' | 'dyeing' | 'finishing' | 'qc' | 'dispatch' | 'manager'
 export type Person = { id: number; name: string; role: Role }
-export type Field = { key: string; label: string; type?: 'number' | 'select' | 'textarea'; required?: boolean; options?: string[] }
+export type Field = { key: string; label: string; type?: 'number' | 'select' | 'textarea' | 'date'; required?: boolean; options?: string[] }
 export type Stage = { key: string; name: string; role: Role; position: number; target_hours: number; fields: Field[] }
 export type StagesResponse = { stages: Stage[]; roles: Record<Role, string> }
 

@@ -4,6 +4,7 @@ import json
 from sqlalchemy import Connection
 
 from app.core.errors import HttpError
+from app.core.values import iso_date, number
 from app.db.dialect import Sql
 from app.db.rows import marks, one, rows, run, scalar
 from app.services.audit import record
@@ -17,7 +18,7 @@ ROLES = {
 FORMS: dict[str, list[dict]] = {
     "inward": [
         {"key": "weighed_kg", "label": "Weighed (kg)", "type": "number", "required": True},
-        {"key": "rolls", "label": "Rolls", "type": "number"},
+        {"key": "rolls", "label": "Rolls", "type": "number", "whole": True},
         {"key": "rack", "label": "Rack / place"},
     ],
     "lab": [
@@ -93,18 +94,20 @@ def create_lot(conn: Connection, body: dict, p: dict) -> int:
     for key, label in (("party", "Party"), ("fabric", "Fabric"), ("colour", "Colour")):
         if not str(body.get(key) or "").strip():
             raise HttpError(400, f"{label} is needed")
-    kg = float(body.get("grey_kg") or 0)
+    kg = number(body.get("grey_kg") or 0, "Grey weight (kg)")
     if kg <= 0:
         raise HttpError(400, "Grey weight (kg) is needed")
+    rolls = int(number(body["rolls"], "Rolls", whole=True)) if body.get("rolls") else None
+    due_date = iso_date(body["due_date"], "Due date") if body.get("due_date") else None
     lot_no = str(body.get("lot_no") or "").strip() or next_lot_no(conn)
     lot_id = scalar(conn, "INSERT INTO lots (lot_no, party, fabric, colour, grey_kg, rolls, due_date) "
                           "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
                     (lot_no, body["party"].strip(), body["fabric"].strip(), body["colour"].strip(), kg,
-                     int(body["rolls"]) if body.get("rolls") else None, body.get("due_date") or None))
+                     rolls, due_date))
     enter(conn, lot_id, "inward")
     record(conn, p, "lot.create", "lot", lot_id, lot_no,
            {"party": body["party"].strip(), "fabric": body["fabric"].strip(), "colour": body["colour"].strip(),
-            "grey_kg": kg, "rolls": body.get("rolls") or None, "due_date": body.get("due_date") or None}, p.get("ip", ""))
+            "grey_kg": kg, "rolls": rolls, "due_date": due_date}, p.get("ip", ""))
     return lot_id
 
 
@@ -150,6 +153,8 @@ def finish(conn: Connection, lot_id: int, p: dict, data: dict, note: str = "") -
             raise HttpError(400, f"{f['label']} is needed")
         if value and f.get("options") and value not in f["options"]:
             raise HttpError(400, f"{f['label']}: pick one of the choices")
+        if value and f.get("type") == "number":
+            number(value, f["label"], f.get("whole", False))
         if value:
             clean[f["key"]] = value
     result = "done"

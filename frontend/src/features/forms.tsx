@@ -23,7 +23,7 @@ function FieldInput({ field, value, onChange }: { field: Field; value: string; o
       ) : field.type === 'textarea' ? (
         <Textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} rows={2} />
       ) : (
-        <Input id={id} value={value} inputMode={field.type === 'number' ? 'decimal' : undefined}
+        <Input id={id} type={field.type === 'date' ? 'date' : undefined} value={value} inputMode={field.type === 'number' ? 'decimal' : undefined}
           onChange={(e) => onChange(e.target.value)} />
       )}
     </div>
@@ -86,6 +86,7 @@ const LOT_FIELDS: Field[] = [
   { key: 'colour', label: 'Colour', required: true },
   { key: 'grey_kg', label: 'Grey weight (kg)', type: 'number', required: true },
   { key: 'rolls', label: 'Rolls', type: 'number' },
+  { key: 'due_date', label: 'Due date', type: 'date' },
 ]
 
 /** Stores registers fabric that has come in; it lands in their own to-do to weigh and place. */
