@@ -33,7 +33,7 @@ export function ReportPage() {
   const done = stages.reduce((a, s) => a + s.done, 0)
   const late = stages.reduce((a, s) => a + s.late, 0)
   const lateNow = stages.reduce((a, s) => a + s.late_now, 0)
-  const SHORT: Record<string, string> = { dyeing: 'Dyeing', qc: 'Check', cropping: 'Crop' }
+  const SHORT: Record<string, string> = { cropping: 'Crop / shear' }
   const chart = stages.map((s) => ({ name: SHORT[s.key] ?? s.name, avg: s.avg_hours ?? 0, target: s.target_hours }))
   return (
     <Page title="Late report" description="Time counts from when a batch reaches a stage until that team presses Done."

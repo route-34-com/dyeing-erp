@@ -60,7 +60,7 @@ export function DashboardPage() {
           <h2 className="text-base font-semibold">Pipeline</h2>
           <Link to="/board" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">Open floor board<ChevronRight className="size-4" /></Link>
         </div>
-        <ol className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">
+        <ol className="grid grid-cols-2 gap-2 md:grid-cols-5">
           {d.by_stage.map((s, i) => (
             <li key={s.key} className="relative">
               <Link to={`/people/${s.role}`} className={cn('flex h-full flex-col gap-2 rounded-lg border p-3 transition hover:-translate-y-0.5 hover:shadow-md',

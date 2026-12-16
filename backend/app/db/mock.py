@@ -5,7 +5,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-STAMPS = {"lots": ["created_at", "closed_at"], "steps": ["entered_at", "started_at", "finished_at"],
+STAMPS = {"lots": ["created_at", "closed_at"], "steps": ["entered_at", "started_at", "finished_at"], "shade_checks": ["at"],
           "audit_log": ["at"], "people": ["created_at", "last_login_at"],
           "sales_orders": ["created_at"], "grey_inwards": ["created_at"], "lab_recipes": ["created_at"], "recipes": ["created_at"]}
 DAYS = {"lots": ["due_date"], "sales_orders": ["order_date", "delivery_date"], "grey_inwards": ["inward_date"],

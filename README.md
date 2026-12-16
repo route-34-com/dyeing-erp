@@ -2,15 +2,18 @@
 
 ERP for a towel dyeing unit, from customer order to delivery.
 
-1. **Office** enters the sales order and the grey fabric received.
-2. **Lab** records lab dips (options A, B, C) and the one the buyer approved.
-3. The **manager** keeps the recipe master: baths with % of fabric weight or GPL (grams per litre).
-4. **Dyeing** plans a batch from an order, a grey lot, a recipe and a machine. The app works out kg and grams of every
-   chemical and prints the lot card and job card.
-5. The batch moves Dyeing → Hydro → Dryer → Cropping (when ordered) → Checking → Packing → Delivery. Each team sees its own
-   work list and presses **Done**; a batch that fails checking goes back to dyeing.
+1. **Office** enters the sales order (shade, Pantone or customer reference; packing, cropping or shearing) and the grey
+   received, which can hold several products. Numbers are automatic.
+2. **Lab** sees lab recipes only: options A, B, C and the one the buyer picked.
+3. The **manager** keeps the recipe master: baths with % of fabric weight or GPL (grams per litre), at 6 litres per kg a bath.
+4. The **supervisor** plans a batch onto a machine and runs dyeing, hydro and dryer. Batches queue under each machine. After
+   salt and soda the shade check records whether it matches and every addition made.
+5. **Cropping & shearing** (when ordered) and **Packing & delivery** check the batch first; a fail goes back to dyeing with a
+   new job card number. Done at packing prints the delivery challan.
 
-The manager also has the dashboard, floor board, late report, lists, users & access, audit trail and settings.
+The manager also has the daily and monthly production report (colour and white units, machines, types, shifts, extra machine
+operators), the dashboard, floor board, late report, lists, users & access, audit trail and settings. The production day runs
+from 9 am to 9 am.
 
 **Stack:** FastAPI + SQLite or Postgres + Alembic (`backend/`), React + TypeScript + Vite + Tailwind + shadcn (`frontend/`).
 
@@ -25,13 +28,13 @@ With no `DATABASE_URL` the app uses the committed demo data (`data/mock.db`), co
 moved up to now. Rebuild the demo data with `python -m app.cli mock`. Set `DATABASE_URL=postgresql://…` to use Postgres.
 
 Sign-in checks are off while `AUTH_REQUIRED` is unset: any name signs in as the manager, a team username
-(`office`, `lab`, `dyeing`, `finishing`, `cropping`, `qc`, `dispatch`) as that team. Set `AUTH_REQUIRED=true` for real accounts,
+(`office`, `lab`, `dyeing` for the supervisor, `cropping`, `dispatch`) as that team. Set `AUTH_REQUIRED=true` for real accounts,
 email invites and password resets (SMTP settings in `backend/.env`).
 
 ## Load the company's lists
 
-`python -m app.cli load "<folder>"` adds customers, suppliers, chemicals and dyes, warehouses and floor staff (name and
-job only) from the company's spreadsheets. Names already there are skipped. Never commit those spreadsheets: they hold
+`python -m app.cli load "<folder>"` adds customers and suppliers (with address), chemicals and dyes, warehouses and employees (code,
+name and work only) from the company's spreadsheets. Names already there are skipped. Never commit those spreadsheets: they hold
 private staff and bank details. Machines are added in the app under Lists.
 
 ## Tests

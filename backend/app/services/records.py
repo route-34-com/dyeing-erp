@@ -1,7 +1,7 @@
 """The work before the floor: lists, sales orders, grey inward, lab recipes and the recipe master."""
 import json
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import Connection
 
@@ -16,19 +16,28 @@ ORDER_STATUS = ["Open", "In production", "Delivered", "Cancelled"]
 LAB_STATUS = ["Pending", "In progress", "Sent to buyer", "Approved", "Rejected"]
 FABRIC_TYPES = ["Single pile", "Double pile", "Waffle / honey comb", "Gada / blanket", "Double / four cloth"]
 DYE_TYPES = ["Reactive", "Vat"]
-CARDS = ["Colour", "White"]
+JOB_TYPES = [*DYE_TYPES, "White", "Washing", "Bio wash"]
+MACHINE_UNITS = ["Colour", "White"]
+SUPPLIER_KINDS = ["Weaving", "Chemical"]
+SHADE_KINDS = ["Shade", "Pantone", "Customer reference"]
+FINISHES = ["Packing", "Cropping", "Shearing"]
+WATER_PER_KG = 6
+GST_NO = re.compile(r"[0-9]{2}[A-Z0-9]{13}")
 UNITS = ["%", "GPL"]
 LETTERS = "ABCDEFGHIJ"
 LAB_CHEMICALS = {"salt_gpl": "Salt (GPL)", "soda_gpl": "Soda ash (GPL)", "caustic_pct": "Caustic %", "hydrose_pct": "Hydrose %"}
 
+CONTACT = [{"key": "address", "label": "Address"}, {"key": "gst_no", "label": "GST no.", "type": "gst"},
+           {"key": "contact", "label": "Contact person"}, {"key": "phone", "label": "Phone"}]
 LISTS = {
-    "customers": {"entity": "customer", "fields": []},
-    "suppliers": {"entity": "supplier", "fields": []},
+    "customers": {"entity": "customer", "fields": CONTACT},
+    "suppliers": {"entity": "supplier", "fields": [{"key": "kind", "label": "Type", "options": SUPPLIER_KINDS}, *CONTACT]},
+    "products": {"entity": "product", "fields": []},
     "chemicals": {"entity": "chemical", "fields": [{"key": "kind", "label": "Type", "options": CHEMICAL_KINDS, "default": "Chemical"}]},
-    "machines": {"entity": "machine", "fields": [{"key": "capacity_kg", "label": "Capacity (kg)", "type": "number"},
-                                                  {"key": "litres", "label": "Water (litres)", "type": "number"}]},
+    "machines": {"entity": "machine", "fields": [{"key": "unit", "label": "Unit", "options": MACHINE_UNITS, "default": "Colour"},
+                                                  {"key": "capacity_kg", "label": "Capacity (kg)", "type": "number"}]},
     "locations": {"entity": "location", "fields": []},
-    "operators": {"entity": "operator", "fields": [{"key": "job", "label": "Work"}]},
+    "operators": {"entity": "employee", "fields": [{"key": "code", "label": "Employee code"}, {"key": "job", "label": "Work"}]},
 }
 
 CUSTOMER = {"key": "customer_id", "label": "Customer", "type": "ref", "table": "customers", "required": True}
@@ -38,29 +47,35 @@ QUANTITY = {"key": "qty_kg", "label": "Quantity (kg)", "type": "number", "requir
 PRODUCT = {"key": "product", "label": "Product", "required": True}
 SHADE = {"key": "shade", "label": "Shade", "required": True}
 DELIVERY = {"key": "delivery_date", "label": "Delivery date", "type": "date"}
+PANTONE = {"key": "pantone_no", "label": "Pantone no."}
+EMPLOYEE_CODE = {"table": "operators", "code": "code", "prefix": "EG", "first": 101}
 
 KINDS = {
-    "order": {"table": "sales_orders", "code": "order_no", "code_label": "Order no.", "prefix": "SO-", "first": 1001,
-              "date": "order_date", "unique": True, "fields": [
-                  CUSTOMER, {"key": "order_name", "label": "Order name"}, PRODUCT, SIZE, GSM, SHADE, QUANTITY, {"key": "cropping", "label": "Cropping", "type": "bool"},
-                  {"key": "packing", "label": "Packing"}, DELIVERY,
+    "order": {"table": "sales_orders", "code": "order_no", "code_label": "Order no.", "prefix": "SO-", "first": 1001, "fixed_code": True,
+              "date": "order_date", "due_days": 5, "unique": True, "fields": [
+                  CUSTOMER, {"key": "order_name", "label": "Order name"}, PRODUCT, SIZE, GSM,
+                  {"key": "shade_kind", "label": "Colour given as", "options": SHADE_KINDS, "default": "Shade"}, {"key": "shade", "label": "Shade"},
+                  PANTONE, {"key": "customer_ref", "label": "Customer reference"}, QUANTITY,
+                  {"key": "finish", "label": "Finishing", "options": FINISHES, "default": "Packing"},
+                  {"key": "price_per_kg", "label": "Price per kg", "type": "number"}, {"key": "extra_per_kg", "label": "Extra charge per kg", "type": "number"},
+                  {"key": "packing", "label": "Packing note"}, DELIVERY,
                   {"key": "status", "label": "Status", "options": ORDER_STATUS, "default": "Open"}]},
-    "inward": {"table": "grey_inwards", "code": "grey_lot_no", "code_label": "Grey lot no.", "prefix": "G-", "first": 1,
+    "inward": {"table": "grey_inwards", "code": "grey_lot_no", "code_label": "Grey lot no.", "prefix": "G-", "first": 1, "fixed_code": True,
                "date": "inward_date", "unique": False, "fields": [
                    {"key": "party_dc_no", "label": "Party DC no.", "required": True}, CUSTOMER,
                    {"key": "supplier_id", "label": "Weaving / supplier", "type": "ref", "table": "suppliers"},
-                   PRODUCT, SIZE, GSM, QUANTITY, {"key": "rolls", "label": "Rolls", "type": "whole", "required": True},
+                   QUANTITY, {"key": "rolls", "label": "Rolls", "type": "whole", "required": True},
                    {"key": "location", "label": "Location"}, {"key": "vehicle_no", "label": "Vehicle no."}]},
-    "lab": {"table": "lab_recipes", "code": "lab_code", "code_label": "Lab code", "prefix": "", "first": 1,
-            "date": "lab_date", "unique": True, "fields": [
+    "lab": {"table": "lab_recipes", "code": "lab_code", "code_label": "Lab code", "prefix": "", "first": 1, "fixed_code": True,
+            "date": "lab_date", "due_days": 3, "unique": True, "fields": [
                 CUSTOMER, {"key": "order_id", "label": "Sales order", "type": "ref", "table": "sales_orders"}, SHADE,
-                {"key": "pantone_no", "label": "Pantone no."}, {"key": "buyer_ref", "label": "Buyer reference"},
+                PANTONE, {"key": "buyer_ref", "label": "Buyer reference"},
                 {"key": "fabric_type", "label": "Fabric type", "options": FABRIC_TYPES, "required": True},
-                {"key": "dye_type", "label": "Dyes", "options": DYE_TYPES, "required": True}, DELIVERY]},
+                {"key": "dye_type", "label": "Dyes", "options": DYE_TYPES, "required": True}, {**DELIVERY, "label": "Needed by"}]},
     "recipe": {"table": "recipes", "code": "recipe_code", "code_label": "Recipe code", "prefix": "R-", "first": 101,
                "date": "recipe_date", "unique": True, "fields": [
                    CUSTOMER, SHADE, {"key": "lab_id", "label": "Lab code", "type": "ref", "table": "lab_recipes"},
-                   {"key": "card", "label": "Job card", "options": CARDS, "required": True}]},
+                   {"key": "job_type", "label": "Type of work", "options": JOB_TYPES, "required": True}]},
 }
 
 
@@ -89,6 +104,10 @@ def clean_field(conn: Connection, field: dict, raw):
         if not found:
             raise HttpError(400, f"{label}: pick one from the list")
         return found
+    if kind == "gst":
+        if not GST_NO.fullmatch(text.upper()):
+            raise HttpError(400, f"{label} has 15 letters and digits, like 33ABCDE1234F1Z5")
+        return text.upper()
     if field.get("options") and text not in field["options"]:
         raise HttpError(400, f"{label}: pick one of the choices")
     return text[:200]
@@ -97,7 +116,7 @@ def clean_field(conn: Connection, field: dict, raw):
 def next_code(conn: Connection, spec: dict) -> str:
     """Return the number after the highest one used with this prefix."""
     pattern = re.compile(re.escape(spec["prefix"]) + r"([0-9]{1,9})")
-    used = [int(m[1]) for (code,) in run(conn, f"SELECT {spec['code']} FROM {spec['table']}") if (m := pattern.fullmatch(code))]
+    used = [int(m[1]) for (code,) in run(conn, f"SELECT {spec['code']} FROM {spec['table']}") if (m := pattern.fullmatch(code or ""))]
     return f"{spec['prefix']}{max(used, default=spec['first'] - 1) + 1}"
 
 
@@ -151,7 +170,37 @@ def clean_baths(conn: Connection, value) -> list[dict]:
     return out
 
 
-EXTRA = {"lab": ("options", "Options", clean_options), "recipe": ("baths", "Baths", clean_baths)}
+def clean_items(conn: Connection, value) -> list[dict]:
+    """Return the products inside one grey inward, each with its own size and GSM."""
+    items = as_list(value or [], "Products")
+    if not items:
+        raise HttpError(400, "Tick at least one product")
+    fields = [PRODUCT, SIZE, GSM, {"key": "kg", "label": "Kg", "type": "number"}]
+    return [{f["key"]: clean_field(conn, f, item.get(f["key"])) for f in fields} for item in items]
+
+
+EXTRA = {"lab": ("options", "Options", clean_options), "recipe": ("baths", "Baths", clean_baths), "inward": ("items", "Products", clean_items)}
+
+
+def settle_order(data: dict) -> None:
+    """Name the order's colour from the shade, Pantone code or customer reference, and drop charges that do not apply."""
+    kind, needed = data["shade_kind"], {"Shade": "shade", "Pantone": "pantone_no", "Customer reference": "customer_ref"}
+    if not data[needed[kind]]:
+        raise HttpError(400, f"{kind if kind != 'Pantone' else 'Pantone no.'} is needed")
+    data["shade"] = data["shade"] or (f"Pantone {data['pantone_no']}" if kind == "Pantone" else f"As per {data['customer_ref']}")
+    data["pantone_no"] = data["pantone_no"] if kind == "Pantone" else None
+    data["customer_ref"] = data["customer_ref"] if kind == "Customer reference" else None
+    if data["finish"] == "Packing":
+        data["extra_per_kg"] = None
+
+
+def settle_inward(data: dict, items: list[dict]) -> None:
+    """Sum up the products of an inward for lists and lot cards."""
+    weighed = sum(item["kg"] or 0 for item in items)
+    if weighed > data["qty_kg"] + 0.001:
+        raise HttpError(400, f"The products add up to {weighed:g} kg, more than the {data['qty_kg']:g} kg received")
+    data["product"] = ", ".join(dict.fromkeys(item["product"] for item in items))
+    data["size"], data["gsm"] = (items[0]["size"], items[0]["gsm"]) if len(items) == 1 else (None, None)
 
 
 def get_record(conn: Connection, kind: str, record_id: int) -> dict:
@@ -192,14 +241,24 @@ def save_record(conn: Connection, kind: str, body: dict, person: dict, record_id
     data = {f["key"]: clean_field(conn, f, body.get(f["key"])) for f in spec["fields"]}
     if old:
         refuse_locked(conn, kind, old, data)
-    data[code] = str(body.get(code) or "").strip()[:40] or (old[code] if old else next_code(conn, spec))
+    typed = "" if spec.get("fixed_code") else str(body.get(code) or "").strip()[:40]
+    data[code] = typed or (old[code] if old else next_code(conn, spec))
     data[day] = iso_date(body[day], "Date") if body.get(day) else (old[day] if old else ist_today().isoformat())
     if spec["unique"] and scalar(conn, f"SELECT COUNT(*) FROM {spec['table']} WHERE {code} = ? AND id != ?",
                                  (data[code], record_id or 0)):
         raise HttpError(400, f"{spec['code_label']} {data[code]} is already used")
+    if not old and spec.get("due_days") and not data["delivery_date"]:
+        data["delivery_date"] = (date.fromisoformat(data[day]) + timedelta(days=spec["due_days"])).isoformat()
+    if kind == "order":
+        settle_order(data)
+    if kind == "recipe":
+        data["card"] = "Colour" if data["job_type"] in DYE_TYPES else "White"
     if kind in EXTRA:
         column, _, clean = EXTRA[kind]
-        data[column] = json.dumps(clean(conn, body.get(column)), ensure_ascii=False)
+        lines = clean(conn, body.get(column))
+        data[column] = json.dumps(lines, ensure_ascii=False)
+        if kind == "inward":
+            settle_inward(data, lines)
     fields = [{"key": code, "label": spec["code_label"]}, {"key": day, "label": "Date"}, *spec["fields"]]
     if old:
         pairs = {f["label"]: (shown(conn, f, old[f["key"]]), shown(conn, f, data[f["key"]])) for f in fields}
@@ -240,8 +299,6 @@ def list_records(conn: Connection, kind: str) -> list[dict]:
     found = rows(conn, f"SELECT r.*, c.name AS customer{columns} FROM {KINDS[kind]['table']} r "
                        f"JOIN customers c ON c.id = r.customer_id {joins} ORDER BY r.id DESC LIMIT 1000")
     for row in found:
-        if kind == "order":
-            row["cropping"] = bool(row["cropping"])
         if kind == "inward":
             row["balance_kg"] = round(row["qty_kg"] - row["taken_kg"], 2)
             row["balance_rolls"] = row["rolls"] - row["taken_rolls"]
@@ -274,16 +331,16 @@ def set_lab_price(conn: Connection, lab_id: int, body: dict, person: dict) -> No
 
 
 def quantities(conn: Connection, recipe_id: int, kg, litres=None) -> dict:
-    """Work out grams for a batch: % of the fabric weight, GPL times the litres of water."""
+    """Work out grams for a batch: % of the fabric weight, GPL times the litres in one bath (6 for each kg unless given)."""
     recipe = get_record(conn, "recipe", recipe_id)
     weight = clean_field(conn, {"label": "Weight (kg)", "type": "number", "required": True}, kg)
-    water = clean_field(conn, {"label": "Water (litres)", "type": "number"}, litres)
+    water = clean_field(conn, {"label": "Water (litres)", "type": "number"}, litres) or weight * WATER_PER_KG
     baths = json.loads(recipe["baths"])
     for bath in baths:
         for line in bath["lines"]:
             base = weight * 10 if line["unit"] == "%" else water
-            line["grams"] = round(line["amount"] * base, 1) if base else None
-    return {"kg": weight, "litres": water, "baths": baths}
+            line["grams"] = round(line["amount"] * base, 1)
+    return {"kg": weight, "litres": water, "total_litres": round(water * len(baths), 1), "baths": baths}
 
 
 def list_names(conn: Connection, kind: str) -> list[dict]:
@@ -303,6 +360,10 @@ def save_name(conn: Connection, kind: str, body: dict, person: dict, entry_id: i
     if scalar(conn, f"SELECT COUNT(*) FROM {kind} WHERE lower(name) = lower(?) AND id != ?", (name, entry_id or 0)):
         raise HttpError(400, f"{name} is already in the list")
     data = {"name": name, **{f["key"]: clean_field(conn, f, body.get(f["key"], old[f["key"]] if old else None)) for f in LISTS[kind]["fields"]}}
+    if kind == "operators":
+        data["code"] = data["code"] or next_code(conn, EMPLOYEE_CODE)
+        if scalar(conn, "SELECT COUNT(*) FROM operators WHERE lower(code) = lower(?) AND id != ?", (data["code"], entry_id or 0)):
+            raise HttpError(400, f"Employee code {data['code']} is already used")
     if old:
         data["active"] = bool(body.get("active", old["active"]))
         update_row(conn, kind, entry_id, data)

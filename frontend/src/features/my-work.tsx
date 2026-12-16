@@ -1,6 +1,6 @@
 import { DndContext, type DragEndEvent, DragOverlay, type DragStartEvent } from '@dnd-kit/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Play, Plus, X } from 'lucide-react'
+import { CheckCircle2, Play, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -12,10 +12,10 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { DoneDialog } from '@/features/forms'
 import { LotCard, Swatch } from '@/features/lot-card'
-import { PlanDialog } from '@/features/plan'
+import { SupervisorPage } from '@/features/supervisor'
 import { api } from '@/lib/api'
 import { hoursText, timeText, useStages } from '@/lib/hooks'
-import { can, homeFor, useMe } from '@/lib/me'
+import { homeFor, useMe } from '@/lib/me'
 import { FLOOR_TEAMS } from '@/lib/roles'
 import type { OpenLot, Role, Todo } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -29,13 +29,17 @@ export function MyWorkPage() {
   const me = useMe()
   const params = useParams()
   const role = (params.role ?? me?.role) as Role | undefined
+  if (!me) return <Navigate to="/" replace />
+  if (!role || !FLOOR_TEAMS.includes(role)) return <Navigate to={homeFor(me)} replace />
+  return role === 'dyeing' ? <SupervisorPage /> : <TeamList key={role} role={role} viewing={me.role === 'manager'} />
+}
+
+function TeamList({ role, viewing }: { role: Role; viewing: boolean }) {
   const { data: st } = useStages()
   const { data } = useQuery({
-    queryKey: ['todo', role], enabled: !!role && FLOOR_TEAMS.includes(role),
-    queryFn: () => api.get<Todo>(`/api/todo/${role}`), refetchInterval: 10_000,
+    queryKey: ['todo', role], queryFn: () => api.get<Todo>(`/api/todo/${role}`), refetchInterval: 10_000,
   })
   const [doing, setDoing] = useState<OpenLot | null>(null)
-  const [planning, setPlanning] = useState(false)
   const [tab, setTab] = useState<Col>('waiting')
   const [focus, setFocus] = useState<Focus>(null)
   const [dragging, setDragging] = useState<OpenLot | null>(null)
@@ -46,8 +50,6 @@ export function MyWorkPage() {
     onSuccess: (_, lot) => { toast.success(`${lot.lot_no} started`); qc.invalidateQueries() },
     onError: (e: Error) => toast.error(e.message),
   })
-  if (!me) return <Navigate to="/" replace />
-  if (!role || !FLOOR_TEAMS.includes(role)) return <Navigate to={homeFor(me)} replace />
 
   const open = [...(data?.waiting ?? []), ...(data?.in_progress ?? [])]
   const findLot = (id: unknown) => open.find((l) => String(l.id) === String(id))
@@ -62,7 +64,6 @@ export function MyWorkPage() {
     setFocus((cur) => (cur === f ? null : f))
     if (f !== 'late') setTab(f)
   }
-  const viewing = me.role === 'manager'
   const late = open.filter((l) => l.late).length
   const stageNames = st?.stages.filter((s) => s.role === role).map((s) => s.name).join(', ')
   const fade = (l: OpenLot) => (focus === 'late' && !l.late ? 'opacity-35' : focus === 'late' ? 'rounded-lg ring-2 ring-destructive ring-offset-2 ring-offset-muted' : '')
@@ -90,7 +91,7 @@ export function MyWorkPage() {
           <div key={lot.id} className={cn('transition', fade(lot))}>
             <Draggable id={String(lot.id)}><LotCard lot={lot}>
               <div className="text-xs text-muted-foreground">Started {timeText(lot.started_at)}</div>
-              <Button size="lg" className="mt-1 h-11 w-full text-base" onClick={() => setDoing(lot)}><CheckCircle2 />Done · send on</Button>
+              <Button size="lg" className="mt-1 h-11 w-full text-base" onClick={() => setDoing(lot)}><CheckCircle2 />{role === 'dispatch' ? 'Done · delivery challan' : 'Done · send on'}</Button>
             </LotCard></Draggable>
           </div>
         ))}
@@ -119,8 +120,7 @@ export function MyWorkPage() {
 
   return (
     <Page title={st?.roles[role] ?? ''}
-      description={<>{viewing ? 'Team list' : 'My work'}{stageNames && ` · ${stageNames}`}. Press <b className="text-foreground">Start</b> when you pick a batch up and <b className="text-foreground">Done</b> when it is finished. It goes to the next team by itself.</>}
-      actions={role === 'dyeing' && can(me, 'lots.create') && <Button size="lg" className="h-11 text-base" onClick={() => setPlanning(true)}><Plus />Plan batch</Button>}>
+      description={<>{viewing ? 'Team list' : 'My work'}{stageNames && ` · ${stageNames}`}. Press <b className="text-foreground">Start</b> when you pick a batch up and <b className="text-foreground">Done</b> when it is finished. It goes to the next team by itself.</>}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Waiting" value={data?.waiting.length ?? '–'} active={focus === 'waiting'} onClick={() => pick('waiting')} />
         <Stat label="In progress" value={data?.in_progress.length ?? '–'} active={focus === 'in_progress'} onClick={() => pick('in_progress')} />
@@ -151,7 +151,6 @@ export function MyWorkPage() {
       </DndContext>
 
       {doing && <DoneDialog lot={doing} onClose={() => setDoing(null)} />}
-      {planning && <PlanDialog onClose={() => setPlanning(false)} />}
     </Page>
   )
 }

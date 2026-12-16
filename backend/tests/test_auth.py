@@ -36,14 +36,14 @@ def test_session_is_signed_jwt_and_revocable(login):
     from app.core.database import get_engine
     from app.db.rows import run
 
-    c = login("qc")
+    c = login("cropping")
     claims = jwt.decode(c.cookies["dye_session"], jwt_secret(), algorithms=["HS256"])
     assert claims["sub"] == str(c.get("/api/me").json()["id"]) and claims["exp"] > claims["iat"]
     c.cookies.set("dye_session", c.cookies["dye_session"][:-2] + "xx")
     assert c.get("/api/me").status_code == 401
-    c2 = login("qc")
+    c2 = login("cropping")
     with get_engine().connect() as conn, conn.begin():
-        run(conn, "UPDATE people SET session_version = session_version + 1 WHERE username = 'qc'")
+        run(conn, "UPDATE people SET session_version = session_version + 1 WHERE username = 'cropping'")
     assert c2.get("/api/me").status_code == 401
 
 

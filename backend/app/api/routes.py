@@ -6,7 +6,7 @@ from app.services.permissions import can
 from app.core.errors import HttpError
 from app.core.values import number
 from app.db.rows import run, scalar
-from app.services import batches
+from app.services import batches, production
 from app.services.audit import record
 
 router = APIRouter(prefix="/api")
@@ -57,6 +57,21 @@ def plan_batch(person: allowed("lots.create"), conn: Conn, body: dict = Body(...
 def change_job(lot_id: int, person: allowed("lots.create"), conn: Conn, body: dict = Body(...)):
     batches.change_job(conn, lot_id, body, person)
     return {"ok": True}
+
+
+@router.post("/lots/{lot_id}/shade-check")
+def shade_check(lot_id: int, person: allowed("lots.create"), conn: Conn, body: dict = Body(...)):
+    return {"id": batches.check_shade(conn, lot_id, body, person)}
+
+
+@router.get("/production")
+def production_day(_: allowed("production.view"), conn: Conn, day: str = "", unit: str = "Colour"):
+    return production.daily(conn, day, unit)
+
+
+@router.get("/production/month")
+def production_month(_: allowed("production.view"), conn: Conn, month: str = "", unit: str = "Colour"):
+    return production.monthly(conn, month, unit)
 
 
 @router.get("/lots/{lot_id}")

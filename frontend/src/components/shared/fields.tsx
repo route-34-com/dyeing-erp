@@ -14,13 +14,17 @@ import type { Field } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 export type FormField = Omit<Field, 'type'> & {
-  type?: Field['type'] | 'pick' | 'check'; choices?: Choice[]; onAdd?: (name: string) => void; wide?: boolean; placeholder?: string
+  type?: Field['type'] | 'pick' | 'check'; choices?: Choice[]; onAdd?: (name: string) => void; wide?: boolean; placeholder?: string; blank?: string; disabled?: boolean
 }
 export type Values = Record<string, string>
 
 export function FieldInput({ field, value, onChange }: { field: FormField; value: string; onChange: (v: string) => void }) {
   const id = `f-${field.key}`
   const { data: known } = useNames(field.list ?? 'operators', !!field.list)
+  if (field.list === 'products') {
+    const names = [...new Set([...(known ?? []).filter((n) => n.active).map((n) => n.name), ...(value ? [value] : [])])]
+    field = { ...field, type: 'pick', choices: names.map((n) => ({ value: n, label: n })) }
+  }
   if (field.type === 'check') {
     return (
       <label className="flex h-9 items-center gap-2.5 self-end text-sm font-medium">
@@ -34,15 +38,15 @@ export function FieldInput({ field, value, onChange }: { field: FormField; value
       {field.type === 'pick' ? (
         <Picker id={id} value={value} onChange={onChange} choices={field.choices ?? []} onAdd={field.onAdd} placeholder={field.placeholder} />
       ) : field.type === 'select' ? (
-        <Dropdown id={id} value={value} onChange={onChange} options={(field.options ?? []).map((o) => [o, o])} />
+        <Dropdown id={id} value={value} onChange={onChange} options={(field.options ?? []).map((o) => [o, o])} blank={field.blank} />
       ) : field.type === 'textarea' ? (
         <Textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} rows={2} />
       ) : (
-        <Input id={id} className="h-9" type={field.type === 'date' ? 'date' : undefined} value={value} placeholder={field.placeholder}
+        <Input id={id} className="h-9" disabled={field.disabled} type={field.type === 'date' ? 'date' : undefined} value={value} placeholder={field.placeholder}
           list={field.list ? `${id}-known` : undefined} autoComplete="off"
           inputMode={field.type === 'number' ? 'decimal' : undefined} onChange={(e) => onChange(e.target.value)} />
       )}
-      {field.list && <datalist id={`${id}-known`}>{known?.filter((n) => n.active).map((n) => <option key={n.id} value={n.name}>{n.job}</option>)}</datalist>}
+      {field.list && <datalist id={`${id}-known`}>{known?.filter((n) => n.active).map((n) => <option key={n.id} value={n.name}>{[n.code, n.job].filter(Boolean).join(' · ')}</option>)}</datalist>}
     </div>
   )
 }

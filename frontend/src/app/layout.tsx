@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, ClipboardList, History, LayoutDashboard, LogOut, SquareKanban, type LucideIcon, Menu, Pin, PinOff, Settings, TriangleAlert, Users } from 'lucide-react'
+import { ChevronDown, ClipboardList, Factory, History, LayoutDashboard, LogOut, SquareKanban, type LucideIcon, Menu, Pin, PinOff, Settings, TriangleAlert, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
@@ -30,13 +30,13 @@ export function Layout() {
   if (!me) return <Navigate to="/" replace />
   if (!can(me, 'board.view')) return <WorkerLayout me={me} />
   return (
-    <div className={cn('min-h-svh lg:grid', pinned ? 'lg:grid-cols-[17.5rem_1fr]' : 'lg:grid-cols-[4.5rem_1fr]')}>
-      <aside className="sticky top-0 z-30 hidden h-screen lg:block" onMouseEnter={() => !pinned && setPeek(true)} onMouseLeave={() => setPeek(false)}>
+    <div className={cn('min-h-svh lg:grid print:block print:min-h-0', pinned ? 'lg:grid-cols-[17.5rem_1fr]' : 'lg:grid-cols-[4.5rem_1fr]')}>
+      <aside data-print="hide" className="sticky top-0 z-30 hidden h-screen lg:block" onMouseEnter={() => !pinned && setPeek(true)} onMouseLeave={() => setPeek(false)}>
         <div className={cn('absolute inset-y-0 left-0 overflow-hidden transition-[width] duration-200', wide ? 'w-[17.5rem]' : 'w-[4.5rem]', peek && 'shadow-2xl')}>
           <Sidebar me={me} compact={!wide} pinned={pinned} onPin={setPinned} />
         </div>
       </aside>
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 bg-sidebar px-3 text-sidebar-foreground lg:hidden">
+      <header data-print="hide" className="sticky top-0 z-20 flex h-14 items-center gap-3 bg-sidebar px-3 text-sidebar-foreground lg:hidden">
         <button type="button" aria-label="Open menu" onClick={() => setOpen(true)} className="grid size-10 place-items-center rounded-lg hover:bg-sidebar-accent"><Menu className="size-5" /></button>
         <Brand />
       </header>
@@ -46,7 +46,7 @@ export function Layout() {
           <Sidebar key={pathname} me={me} onPick={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
-      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8 print:p-0">
         <div key={pathname} className="mx-auto max-w-[1500px] animate-in duration-200 fade-in"><Outlet /></div>
       </main>
     </div>
@@ -59,12 +59,12 @@ function WorkerLayout({ me }: { me: Me }) {
   const { pathname } = useLocation()
   const { data: st } = useStages()
   const { data: todo } = useQuery({ queryKey: ['todo', me.role], queryFn: () => api.get<Todo>(`/api/todo/${me.role}`), refetchInterval: 10_000, enabled: can(me, 'lists.view_own') })
-  const pages = [...(can(me, 'lists.view_own') ? [{ to: '/my', label: 'My work', icon: ClipboardList }] : []), ...officePages(me)]
+  const pages = [...(can(me, 'lists.view_own') ? [{ to: '/my', label: me.role === 'dyeing' ? 'Dyeing' : 'My work', icon: ClipboardList }] : []), ...officePages(me)]
   const late = todo ? [...todo.waiting, ...todo.in_progress].filter((l) => l.late).length : 0
   const team = st?.roles[me.role] ?? '…'
   return (
     <div className="min-h-svh">
-      <header className="sticky top-0 z-20 bg-sidebar text-white">
+      <header data-print="hide" className="sticky top-0 z-20 bg-sidebar text-white">
         <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-10">
           <NavLink to={homeFor(me)} aria-label="Home">
             <Mark className="size-10 sm:hidden" /><Brand className="hidden sm:flex" />
@@ -99,7 +99,7 @@ function WorkerLayout({ me }: { me: Me }) {
           </nav>
         )}
       </header>
-      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8 print:p-0">
         <div key={pathname} className="mx-auto max-w-[1500px] animate-in duration-200 fade-in"><Outlet /></div>
       </main>
     </div>
@@ -118,6 +118,7 @@ function Sidebar({ me, onPick, compact = false, pinned, onPin }: { me: Me; onPic
     groups.push({ title: 'Overview', items: [
       { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { to: '/board', label: 'Floor board', icon: SquareKanban, count: board?.lots.length },
+      { to: '/production', label: 'Production report', icon: Factory },
       { to: '/report', label: 'Late report', icon: TriangleAlert, late: board?.lots.filter((l) => l.late).length },
     ] })
     groups.push({ title: 'Orders & recipes', items: officePages(me) })

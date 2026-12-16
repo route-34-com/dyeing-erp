@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from html import escape
 
 from app.core.clock import IST
+from app.flow import ROLES
 
 PRODUCT = "Evergreen Fabric Process"
 INK = "#0c3c3a"
@@ -9,8 +10,6 @@ INK_SOFT = "#16605b"
 SAND = "#ffeddf"
 LOGO_CID = "evergreen-logo"
 FONT = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-TEAM_NAMES = {"office": "Office", "lab": "Lab", "dyeing": "Dyeing", "finishing": "Hydro & dryer", "cropping": "Cropping",
-              "qc": "Checking", "dispatch": "Packing & delivery", "manager": "Manager"}
 
 
 def ist_stamp(moment: datetime | None = None) -> str:
@@ -69,7 +68,7 @@ def access_box(team: str, lines: list[str]) -> str:
 
 def invite_email(name: str | None, inviter: str, role: str, link: str, access: list[str] | None = None) -> tuple[str, str, str]:
     """Return subject, HTML and text of an invitation."""
-    team = TEAM_NAMES.get(role, role)
+    team = ROLES.get(role, role)
     article = "an" if team[0].lower() in "aeiou" else "a"
     hello = f"Hi {escape(name)}, " if name else ""
     body = (f"{hello}<b>{escape(inviter)}</b> has invited you to join the team as {article} <b>{escape(team)}</b>. "

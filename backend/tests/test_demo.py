@@ -30,12 +30,12 @@ def moment(value):
 
 def dyes_in(recipe):
     dyeing = next((b for b in parsed(recipe["baths"]) if b["name"] == "Dyeing"), {"lines": []})
-    return {line["name"]: line["amount"] for line in dyeing["lines"] if line["name"].startswith("Reactive")}
+    return {line["name"]: line["amount"] for line in dyeing["lines"] if line["name"].startswith(("Reactive", "Vat"))}
 
 
 def test_every_stage_has_a_batch(demo):
     busy = {r["stage"] for r in rows(demo, "SELECT stage FROM lots WHERE stage IS NOT NULL")}
-    assert busy == {"dyeing", "hydro", "dryer", "cropping", "qc", "packing", "dispatch"}
+    assert busy == {"dyeing", "hydro", "dryer", "cropping", "packing"}
 
 
 def test_recipe_uses_the_dyes_of_the_option_the_buyer_picked(demo):

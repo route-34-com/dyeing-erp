@@ -81,7 +81,7 @@ def throughput(conn) -> list[dict]:
 
 
 def qc_first_pass(conn, q) -> int | None:
-    """Share of QC checks in the last 30 days that passed, in percent."""
-    passed = scalar(conn, f"SELECT COUNT(*) FROM steps WHERE stage = 'qc' AND result = 'pass' AND finished_at >= {q.days_ago}", (30,))
-    failed = scalar(conn, f"SELECT COUNT(*) FROM steps WHERE stage = 'qc' AND result = 'fail' AND finished_at >= {q.days_ago}", (30,))
+    """Share of checks in the last 30 days that passed, in percent."""
+    passed = scalar(conn, f"SELECT COUNT(*) FROM steps WHERE result = 'pass' AND finished_at >= {q.days_ago}", (30,))
+    failed = scalar(conn, f"SELECT COUNT(*) FROM steps WHERE result = 'fail' AND finished_at >= {q.days_ago}", (30,))
     return round(100 * passed / (passed + failed)) if passed + failed else None

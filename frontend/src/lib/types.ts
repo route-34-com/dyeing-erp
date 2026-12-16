@@ -1,23 +1,28 @@
-export type Role = 'office' | 'lab' | 'dyeing' | 'finishing' | 'cropping' | 'qc' | 'dispatch' | 'manager'
+export type Role = 'office' | 'lab' | 'dyeing' | 'cropping' | 'dispatch' | 'manager'
 export type Person = { id: number; name: string; role: Role }
-export type Field = { key: string; label: string; type?: 'number' | 'select' | 'textarea' | 'date'; required?: boolean; options?: string[]; list?: 'operators' }
+export type Field = { key: string; label: string; type?: 'number' | 'select' | 'textarea' | 'date'; required?: boolean; options?: string[]; list?: 'operators' | 'products' }
 export type Stage = { key: string; name: string; role: Role; position: number; target_hours: number; fields: Field[] }
 export type StagesResponse = { stages: Stage[]; roles: Record<Role, string> }
 
 export type OpenLot = {
   id: number; lot_no: string; party: string; fabric: string; colour: string; grey_kg: number; rolls: number | null
-  due_date: string | null; redyes: number; step_id: number; stage: string; entered_at: string; started_at: string | null
+  due_date: string | null; redyes: number; machine_id: number | null; machine: string | null; job_type: JobType; finish: Finish; size: string | null
+  step_id: number; job_no: number | null; shade_ok: boolean | null; loaded_kg: string | null; stage: string; entered_at: string; started_at: string | null
   target_hours: number; started_by_name: string | null; hours: number; late: boolean
 }
 export type DoneLot = {
-  id: number; lot_no: string; party: string; fabric: string; colour: string; grey_kg: number; finished_at: string
+  stage_name: string; id: number; lot_no: string; party: string; fabric: string; colour: string; grey_kg: number; finished_at: string
   result: string; by_name: string | null; hours: number; late: boolean; target_hours: number
 }
 export type Todo = { waiting: OpenLot[]; in_progress: OpenLot[]; done_today: DoneLot[] }
-export type Board = { lots: OpenLot[]; dispatched: { id: number; lot_no: string; party: string; colour: string; grey_kg: number; closed_at: string; redyes: number }[] }
+export type Board = { lots: OpenLot[]; dispatched: { id: number; lot_no: string; party: string; colour: string; grey_kg: number; closed_at: string; redyes: number; dc_no: string | null }[] }
 
+export type ShadeCheck = {
+  id: number; step_id: number; at: string; matches: boolean; note: string; by_name: string | null
+  additions: { chemical_id: number; name: string; percent: number | null; grams: number }[]
+}
 export type Step = {
-  id: number; stage: string; stage_name: string; entered_at: string; started_at: string | null; finished_at: string | null
+  id: number; job_no: number | null; stage: string; stage_name: string; entered_at: string; started_at: string | null; finished_at: string | null
   result: string | null; data: Record<string, string>; note: string; started_by: string | null; finished_by: string | null
   target_hours: number; hours: number; late: boolean; wait_hours: number
 }
@@ -27,8 +32,8 @@ export type LotDetail = {
   closed_at: string | null; steps: Step[]
   order_id: number | null; order_no: string | null; order_name: string | null; size: string | null; gsm: number | null; packing: string | null; cropping: boolean
   supplier: string | null; party_dc_no: string | null; balance_kg: number | null; balance_rolls: number | null
-  grey_lot_no: string | null; recipe_code: string | null; machine: string | null; litres: number | null
-  roll_list: string | null; card: string | null; job: Bath[]
+  grey_lot_no: string | null; recipe_code: string | null; machine: string | null; litres: number | null; total_litres: number | null
+  card: string | null; job: Bath[]; job_type: JobType; finish: Finish; dc_no: string | null; address: string | null; gst_no: string | null; checks: ShadeCheck[]
 }
 export type Report = {
   by_stage: { key: string; name: string; target_hours: number; done: number; avg_hours: number | null; late: number; open_now: number; late_now: number }[]
@@ -60,17 +65,23 @@ export type Dashboard = {
   throughput: { day: string; in: number; out: number }[]; lead_time_hours: number | null; qc_first_pass: number | null
 }
 
-export type ListKind = 'customers' | 'suppliers' | 'chemicals' | 'machines' | 'locations' | 'operators'
-export type Named = { id: number; name: string; active: boolean; job?: string | null; kind?: 'Chemical' | 'Dye'; capacity_kg?: number | null; litres?: number | null }
+export type JobType = 'Reactive' | 'Vat' | 'White' | 'Washing' | 'Bio wash'
+export type Finish = 'Packing' | 'Cropping' | 'Shearing'
+export type Unit = 'Colour' | 'White'
+export type ListKind = 'customers' | 'suppliers' | 'products' | 'chemicals' | 'machines' | 'locations' | 'operators'
+export type Named = { id: number; name: string; active: boolean; code?: string | null; job?: string | null; kind?: string | null; unit?: Unit; capacity_kg?: number | null
+  address?: string | null; gst_no?: string | null; contact?: string | null; phone?: string | null }
 export type Order = {
   id: number; order_no: string; order_date: string; order_name: string | null; customer_id: number; customer: string; product: string; size: string | null
-  gsm: number | null; shade: string; qty_kg: number; cropping: boolean; packing: string | null; delivery_date: string | null
+  gsm: number | null; shade: string; shade_kind: 'Shade' | 'Pantone' | 'Customer reference'; pantone_no: string | null; customer_ref: string | null
+  qty_kg: number; finish: Finish; price_per_kg?: number | null; extra_per_kg?: number | null; packing: string | null; delivery_date: string | null
   status: 'Open' | 'In production' | 'Delivered' | 'Cancelled'; planned_kg: number; delivered_kg: number
 }
+export type GreyItem = { product: string; size: string | null; gsm: number | null; kg: number | null }
 export type GreyInward = {
   id: number; party_dc_no: string; inward_date: string; customer_id: number; customer: string; supplier_id: number | null
   supplier: string | null; product: string; grey_lot_no: string; size: string | null; gsm: number | null; qty_kg: number; rolls: number
-  location: string | null; vehicle_no: string | null; taken_kg: number; taken_rolls: number; balance_kg: number; balance_rolls: number
+  items: GreyItem[]; location: string | null; vehicle_no: string | null; taken_kg: number; taken_rolls: number; balance_kg: number; balance_rolls: number
 }
 export type LabStatus = 'Pending' | 'In progress' | 'Sent to buyer' | 'Approved' | 'Rejected'
 export type LabOption = {
@@ -86,5 +97,21 @@ export type BathLine = { chemical_id: number; name: string; amount: number; unit
 export type Bath = { name?: string | null; temp: number | null; minutes: number | null; lines: BathLine[] }
 export type Recipe = {
   id: number; recipe_code: string; recipe_date: string; customer_id: number; customer: string; shade: string
-  lab_id: number | null; lab_code: string | null; card: 'Colour' | 'White'; baths: Bath[]
+  lab_id: number | null; lab_code: string | null; card: Unit; job_type: JobType; baths: Bath[]
+}
+export type LabOrder = { id: number; order_no: string; customer_id: number; customer: string; shade: string; pantone_no: string | null; customer_ref: string | null }
+type Dyed = { types: Record<JobType, number>; total: number; reprocess: number }
+export type ProductionJob = {
+  lot_id: number; lot_no: string; job_no: number | null; party: string; shade: string; rolls: number | null; kg: number; job_type: JobType; machine_id: number | null
+  machine: string | null; reprocess: boolean; loaded_at: string | null; unloaded_at: string | null; hours: number | null; operator: string | null; remarks: string; shift: string
+}
+export type MachineKg = { id: number; name: string; capacity_kg: number | null; kg: number; batches: number }
+export type ProductionDay = {
+  day: string; unit: Unit; jobs: ProductionJob[]; machines: MachineKg[]; summary: ({ name: string } & Dyed)[]
+  shifts: { shift: string; supervisors: string[]; dyed_kg: number; hydro_kg: number; dryer_kg: number }[]
+  extra: { extra_operator: string; machine: string | null; lot_id: number; lot_no: string; shift: string; extra_pay: string | null; kg: number }[]
+}
+export type ProductionMonth = {
+  month: string; unit: Unit; machines: MachineKg[]; days: ({ day: string; batches: number; hydro_kg: number; dryer_kg: number } & Dyed)[]
+  total: { batches: number; hydro_kg: number; dryer_kg: number } & Dyed; extra: { name: string; batches: number; half_days: number; full_days: number }[]
 }

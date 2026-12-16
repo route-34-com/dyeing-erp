@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, FlaskConical, Pencil, Plus, Printer, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -18,8 +18,8 @@ import { Swatch } from '@/features/lot-card'
 import { StatusPill } from '@/features/orders'
 import { api } from '@/lib/api'
 import { can, useMe } from '@/lib/me'
-import { choicesOf, dayText, matches, textValues, todayIso, useNames, useRecords, useSave } from '@/lib/records'
-import type { LabOption, LabRecipe, LabStatus } from '@/lib/types'
+import { choicesOf, dayAfter, dayText, matches, textValues, todayIso, useNames, useRecords, useSave } from '@/lib/records'
+import type { LabOption, LabOrder, LabRecipe, LabStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const STATUSES: LabStatus[] = ['Pending', 'In progress', 'Sent to buyer', 'Approved', 'Rejected']
@@ -39,7 +39,7 @@ export function LabsPage() {
   const [open, setOpen] = useState<number | null>(null)
   const [editing, setEditing] = useState<LabRecipe | 'new' | null>(null)
   const edit = can(me, 'labs.edit')
-  const prices = can(me, 'prices.view')
+  const prices = can(me, 'labs.price')
   const all = labs ?? []
   const shown = all.filter((l) => (!status || l.status === status) && matches(text, l.lab_code, l.customer, l.shade, l.pantone_no, l.buyer_ref, l.order_no))
   const viewing = all.find((l) => l.id === open)
@@ -113,7 +113,7 @@ function LabView({ lab, onClose, onEdit }: { lab: LabRecipe; onClose: () => void
           </div>
           <span className="flex gap-2"><Button variant="outline" nativeButton={false} render={<Link to={`/labs/${lab.id}/print`} />}><Printer />Shade card</Button>{onEdit && <Button onClick={onEdit}><Pencil />Edit</Button>}</span>
         </div>
-        {can(me, 'prices.view') && (
+        {can(me, 'labs.price') && (
           <form className="flex items-end gap-2 rounded-xl bg-muted/50 p-3" onSubmit={(e) => { e.preventDefault(); share.mutate() }}>
             <div className="grid flex-1 gap-1.5"><Label htmlFor="price">Approximate price per kg (₹)</Label><Input id="price" className="h-9 bg-card" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></div>
             <Button type="submit" className="h-9" variant="outline" disabled={share.isPending || !price || price === String(lab.price_per_kg ?? '')}>{share.isPending && <Spinner />}Save price</Button>
@@ -132,22 +132,22 @@ const draft = (o: LabOption): DraftOption => ({
 })
 
 function LabForm({ lab, onClose }: { lab?: LabRecipe; onClose: () => void }) {
-  const [values, setValues] = useState<Record<string, string>>(lab ? textValues(lab) : { lab_date: todayIso(), dye_type: 'Reactive' })
+  const [values, setValues] = useState<Record<string, string>>(lab ? textValues(lab) : { lab_date: todayIso(), delivery_date: dayAfter(todayIso(), 3), dye_type: 'Reactive' })
   const [options, setOptions] = useState<DraftOption[]>(lab ? lab.options.map(draft) : [])
   const { data: customers } = useNames('customers')
   const { data: chemicals } = useNames('chemicals')
-  const { data: orders } = useRecords('orders')
+  const { data: orders } = useQuery({ queryKey: ['labs', 'orders'], queryFn: () => api.get<LabOrder[]>('/api/labs/orders') })
   const save = useSave('/api/labs', lab?.id, lab ? 'Lab recipe saved' : 'Lab recipe added', onClose)
   const dyes = choicesOf(chemicals?.filter((c) => c.kind === 'Dye'))
   const put = (i: number, next: DraftOption) => setOptions(options.map((o, j) => (j === i ? next : o)))
   const change = (next: Record<string, string>) => {
     const order = next.order_id !== values.order_id && orders?.find((o) => String(o.id) === next.order_id)
-    setValues(order ? { ...next, customer_id: String(order.customer_id), shade: next.shade || order.shade } : next)
+    setValues(order ? { ...next, customer_id: String(order.customer_id), shade: next.shade || order.shade, pantone_no: next.pantone_no || order.pantone_no || '', buyer_ref: next.buyer_ref || order.customer_ref || '' } : next)
   }
   const fields: FormField[] = [
-    { key: 'lab_code', label: 'Lab code', placeholder: 'Automatic' }, { key: 'lab_date', label: 'Date', type: 'date' },
+    { key: 'lab_code', label: 'Lab code', placeholder: 'Automatic', disabled: true }, { key: 'lab_date', label: 'Date', type: 'date' },
     { key: 'order_id', label: 'Sales order', type: 'pick', wide: true, placeholder: 'Optional. Fills customer and shade',
-      choices: (orders ?? []).filter((o) => o.status !== 'Cancelled').map((o) => ({ value: String(o.id), label: `${o.order_no} · ${o.customer} · ${o.shade}` })) },
+      choices: (orders ?? []).map((o) => ({ value: String(o.id), label: `${o.order_no} · ${o.customer} · ${o.shade}` })) },
     { key: 'customer_id', label: 'Customer', type: 'pick', required: true, wide: true, choices: choicesOf(customers, values.customer_id) },
     { key: 'shade', label: 'Shade', required: true }, { key: 'pantone_no', label: 'Pantone no.' },
     { key: 'fabric_type', label: 'Fabric type', type: 'select', required: true, options: FABRICS }, { key: 'dye_type', label: 'Dyes', type: 'select', required: true, options: ['Reactive', 'Vat'] },

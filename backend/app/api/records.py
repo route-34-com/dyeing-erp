@@ -19,6 +19,11 @@ def operators(_: allowed("lots.view"), conn: Conn):
     return records.list_names(conn, "operators")
 
 
+@router.get("/masters/products")
+def products(_: allowed("lots.view"), conn: Conn):
+    return records.list_names(conn, "products")
+
+
 @router.get("/masters/{kind}")
 def names(kind: str, _: allowed("masters.view"), conn: Conn):
     return records.list_names(conn, known_list(kind))
@@ -35,8 +40,19 @@ def change_name(kind: str, entry_id: int, person: allowed("masters.edit"), conn:
 
 
 @router.get("/orders")
-def orders(_: allowed("orders.view"), conn: Conn):
-    return records.list_records(conn, "order")
+def orders(person: allowed("orders.view"), conn: Conn):
+    found = records.list_records(conn, "order")
+    if not can(person["role"], "prices.view"):
+        for row in found:
+            del row["price_per_kg"], row["extra_per_kg"]
+    return found
+
+
+@router.get("/labs/orders")
+def orders_for_lab(_: allowed("labs.edit"), conn: Conn):
+    """Open orders a lab recipe can be made for, with only what the lab needs."""
+    keys = ("id", "order_no", "customer_id", "customer", "shade", "pantone_no", "customer_ref")
+    return [{k: row[k] for k in keys} for row in records.list_records(conn, "order") if row["status"] in ("Open", "In production")]
 
 
 @router.post("/orders")
@@ -67,7 +83,7 @@ def change_inward(record_id: int, person: allowed("inwards.edit"), conn: Conn, b
 @router.get("/labs")
 def labs(person: allowed("labs.view"), conn: Conn):
     found = records.list_records(conn, "lab")
-    if not can(person["role"], "prices.view"):
+    if not can(person["role"], "labs.price"):
         for row in found:
             row.pop("price_per_kg")
     return found
@@ -90,13 +106,13 @@ def lab_status(record_id: int, person: allowed("labs.status"), conn: Conn, body:
 
 
 @router.post("/labs/{record_id}/price")
-def lab_price(record_id: int, person: allowed("prices.view"), conn: Conn, body: dict = Body(...)):
+def lab_price(record_id: int, person: allowed("labs.price"), conn: Conn, body: dict = Body(...)):
     records.set_lab_price(conn, record_id, body, person)
     return {"ok": True}
 
 
 @router.get("/recipes")
-def recipes(_: allowed("recipes.view"), conn: Conn):
+def recipes(_: allowed("recipes.pick"), conn: Conn):
     return records.list_records(conn, "recipe")
 
 
@@ -111,5 +127,5 @@ def change_recipe(record_id: int, person: allowed("recipes.edit"), conn: Conn, b
 
 
 @router.get("/recipes/{record_id}/quantities")
-def recipe_quantities(record_id: int, _: allowed("recipes.view"), conn: Conn, kg: str = "", litres: str = ""):
+def recipe_quantities(record_id: int, _: allowed("recipes.pick"), conn: Conn, kg: str = "", litres: str = ""):
     return records.quantities(conn, record_id, kg, litres)

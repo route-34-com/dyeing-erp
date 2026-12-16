@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Check, CircleDot, MoveRight, Pencil, Printer, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Check, CircleDot, MoveRight, Pencil, Printer, Truck, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -10,9 +10,11 @@ import { Button } from '@/components/ui/button'
 import { Loading, Spinner } from '@/components/ui/spinner'
 import { JobCard } from '@/features/job-card'
 import { colourOf, RedyePill, Swatch } from '@/features/lot-card'
+import { ShadeChecks } from '@/features/shade-check'
 import { api } from '@/lib/api'
 import { hoursText, timeText, useStages } from '@/lib/hooks'
-import { useMe } from '@/lib/me'
+import { can, useMe } from '@/lib/me'
+import { litresText } from '@/lib/records'
 import { ROLE_ICON } from '@/lib/roles'
 import type { LotDetail } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -23,12 +25,14 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'n
 export function LotPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const me = useMe()
   const { data: st } = useStages()
   const { data: lot } = useQuery({ queryKey: ['lot', id], queryFn: () => api.get<LotDetail>(`/api/lots/${id}`), refetchInterval: 10_000 })
   if (!lot || !st) return <Loading className="min-h-[60vh]" label="Loading batch…" />
   const stages = st.stages.filter((s) => s.key !== 'cropping' || lot.cropping || lot.steps.some((x) => x.stage === 'cropping'))
   const current = stages.findIndex((s) => s.key === lot.stage)
   const finished = lot.stage === null
+  const jobNo = [...lot.steps].reverse().find((s) => s.job_no)?.job_no
   const labelOf = (stage: string, key: string) => st.stages.find((x) => x.key === stage)?.fields.find((f) => f.key === key)?.label ?? key.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
   const iconOf = (stage: string) => { const role = st.stages.find((x) => x.key === stage)?.role; return role ? ROLE_ICON[role] : CircleDot }
   return (
@@ -45,7 +49,8 @@ export function LotPage() {
             <p className="text-sm text-muted-foreground">{lot.party} · {lot.fabric}</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {lot.dc_no && <Button nativeButton={false} render={<Link to={`/lots/${lot.id}/challan`} />}><Truck />Delivery challan</Button>}
           {lot.job.length > 0 && <Button variant="outline" nativeButton={false} render={<Link to={`/lots/${lot.id}/print`} />}><Printer />Print lot and job card</Button>}
           <Button variant="outline" onClick={() => navigate(-1)}><ArrowLeft />Back</Button>
         </div>
@@ -56,8 +61,9 @@ export function LotPage() {
           ['Grey weight', `${lot.grey_kg} kg${lot.rolls ? ` · ${lot.rolls} rolls` : ''}`],
           ['Planned', timeText(lot.created_at)],
           [finished ? 'Delivered' : 'Due', finished ? timeText(lot.closed_at) : lot.due_date ? day(lot.due_date) : '—'],
-          ...(lot.order_no ? [['Order', lot.order_no], ['Grey lot', lot.grey_lot_no], ['Machine', `${lot.machine ?? '—'}${lot.litres ? ` · ${lot.litres} l` : ''}`], ['Recipe', lot.recipe_code],
-            ['Order name', lot.order_name ?? '—'], ['Size and GSM', [lot.size, lot.gsm && `${lot.gsm} GSM`].filter(Boolean).join(' · ') || '—'], ['Weaving', lot.supplier ?? '—'], ['Party DC', lot.party_dc_no]] : [])].map(([k, v]) => (
+          ...(lot.order_no ? [['Order', lot.order_no], ['Grey lot', lot.grey_lot_no], ['Machine', `${lot.machine ?? '—'}${lot.job_type ? ` · ${lot.job_type}` : ''}`], ['Recipe', lot.recipe_code],
+            ['Order name', lot.order_name ?? '—'], ['Size and GSM', [lot.size, lot.gsm && `${lot.gsm} GSM`].filter(Boolean).join(' · ') || '—'], ['Weaving', lot.supplier ?? '—'], ['Party DC', lot.party_dc_no],
+            ['Finishing', lot.finish], ['Water, all baths', lot.total_litres ? litresText(lot.total_litres) : '—'], ['Job card no.', jobNo ?? '—'], ['Delivery challan', lot.dc_no ?? '—']] : [])].map(([k, v]) => (
           <div key={String(k)} className="bg-card px-4 py-3">
             <dt className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{k}</dt><dd className="mt-1 font-medium">{v}</dd>
           </div>
@@ -88,6 +94,8 @@ export function LotPage() {
 
       {lot.job.length > 0 && <JobSection key={lot.id} lot={lot} />}
 
+      {(lot.checks.length > 0 || (lot.stage === 'dyeing' && can(me, 'lots.create'))) && <ShadeChecks lot={lot} canAdd={lot.stage === 'dyeing' && can(me, 'lots.create')} />}
+
       <section className="rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md">
         <header className="border-b px-5 py-3"><h2 className="text-sm font-semibold">Timeline</h2></header>
         <ol className="relative px-5 py-2">
@@ -95,7 +103,7 @@ export function LotPage() {
             const open = !s.finished_at
             const failed = s.result === 'fail'
             const moved = s.result === 'moved'
-            const fields = Object.entries(s.data).filter(([key, v]) => v && key !== 'result')
+            const fields = Object.entries(s.data).filter(([key, v]) => v && key !== 'result' || v === 'Pass')
             return (
               <li key={s.id} className="relative grid grid-cols-[2.25rem_1fr] gap-3 py-3">
                 {i < lot.steps.length - 1 && <span className="absolute top-12 bottom-0 left-[1.06rem] w-px bg-border" />}
@@ -106,7 +114,7 @@ export function LotPage() {
                 <div className="grid min-w-0 gap-2 sm:grid-cols-[1fr_15rem] sm:gap-6">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 font-medium">
-                      {s.stage_name}
+                      {s.stage_name}{s.job_no && <span className="text-sm font-normal text-muted-foreground">job card {s.job_no}</span>}
                       {failed && <Badge variant="destructive">Failed</Badge>}
                       {moved && <Badge variant="outline"><MoveRight />Moved by manager</Badge>}
                       {open && <Badge variant="secondary">{s.started_at ? 'In progress' : 'Waiting'}</Badge>}
@@ -154,7 +162,7 @@ function JobSection({ lot }: { lot: LotDetail }) {
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow duration-150 hover:shadow-md">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
-        <h2 className="text-sm font-semibold">{lot.card} job card</h2>
+        <h2 className="text-sm font-semibold">{lot.job_type} job card</h2>
         {mayEdit && (grams
           ? <span className="flex gap-2"><Button variant="outline" size="sm" onClick={() => setGrams(null)}>Cancel</Button><Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending && <Spinner />}Save weights</Button></span>
           : <Button variant="outline" size="sm" onClick={() => setGrams(lot.job.map((b) => b.lines.map((l) => String(l.grams ?? ''))))}><Pencil />Correct weights</Button>)}

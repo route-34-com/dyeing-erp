@@ -13,7 +13,7 @@ import { JobCard } from '@/features/job-card'
 import { Swatch } from '@/features/lot-card'
 import { StatusPill } from '@/features/orders'
 import { can, useMe } from '@/lib/me'
-import { choicesOf, dayText, matches, textValues, todayIso, useNames, useRecords, useSave, weighed } from '@/lib/records'
+import { bathLitres, choicesOf, dayText, litresText, matches, textValues, todayIso, useNames, useRecords, useSave, weighed } from '@/lib/records'
 import type { Recipe } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -27,7 +27,7 @@ export function RecipesPage() {
   const [open, setOpen] = useState<number | null>(null)
   const [editing, setEditing] = useState<Draft | null>(null)
   const edit = can(me, 'recipes.edit')
-  const shown = (recipes ?? []).filter((r) => matches(text, r.recipe_code, r.customer, r.shade, r.lab_code, r.card))
+  const shown = (recipes ?? []).filter((r) => matches(text, r.recipe_code, r.customer, r.shade, r.lab_code, r.job_type))
   const viewing = recipes?.find((r) => r.id === open)
   return (
     <Page title="Recipe master" description="Baths, chemicals and dyes for each customer's shade. Open one and type a weight to see kg and grams."
@@ -37,7 +37,7 @@ export function RecipesPage() {
       <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         <Table>
           <TableHeader><TableRow className="bg-muted/50 hover:bg-muted/50">
-            <TableHead className="pl-4">Recipe</TableHead><TableHead>Customer</TableHead><TableHead>Shade</TableHead><TableHead>Job card</TableHead><TableHead>Lab code</TableHead><TableHead className="pr-4 text-right">Baths</TableHead>
+            <TableHead className="pl-4">Recipe</TableHead><TableHead>Customer</TableHead><TableHead>Shade</TableHead><TableHead>Type</TableHead><TableHead>Lab code</TableHead><TableHead className="pr-4 text-right">Baths</TableHead>
           </TableRow></TableHeader>
           <TableBody>
             {!recipes && <LoadingRow span={6} />}
@@ -46,7 +46,7 @@ export function RecipesPage() {
                 <TableCell className="pl-4"><button type="button" className="font-semibold">{r.recipe_code}</button><div className="text-xs text-muted-foreground">{dayText(r.recipe_date)}</div></TableCell>
                 <TableCell className="font-medium">{r.customer}</TableCell>
                 <TableCell><span className="flex items-center gap-2"><Swatch colour={r.shade} />{r.shade}</span></TableCell>
-                <TableCell><StatusPill status={r.card} tone={r.card === 'White' ? 'bg-muted text-foreground' : 'bg-primary/10 text-primary'} /></TableCell>
+                <TableCell><StatusPill status={r.job_type} tone={r.card === 'White' ? 'bg-muted text-foreground' : 'bg-primary/10 text-primary'} /></TableCell>
                 <TableCell>{r.lab_code ?? '—'}</TableCell><TableCell className="num pr-4">{r.baths.length}</TableCell>
               </TableRow>
             ))}
@@ -62,17 +62,16 @@ export function RecipesPage() {
 
 function RecipeView({ recipe, onClose, onEdit }: { recipe: Recipe; onClose: () => void; onEdit?: (copy: boolean) => void }) {
   const [kg, setKg] = useState('')
-  const [litres, setLitres] = useState('')
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] content-start overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle className="flex items-center gap-2 pr-8 text-lg"><Swatch colour={recipe.shade} className="size-5" />{recipe.recipe_code} · {recipe.shade}</DialogTitle>
-          <p className="text-sm text-muted-foreground">{recipe.customer} · {recipe.card} job card{recipe.lab_code && ` · lab code ${recipe.lab_code}`}</p></DialogHeader>
+          <p className="text-sm text-muted-foreground">{recipe.customer} · {recipe.job_type}{recipe.lab_code && ` · lab code ${recipe.lab_code}`}</p></DialogHeader>
         <div className="grid grid-cols-2 gap-3 rounded-xl bg-muted/50 p-3">
           <div className="grid gap-1.5"><Label htmlFor="calc-kg">Fabric weight (kg)</Label><Input id="calc-kg" autoFocus className="h-9 bg-card" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} /></div>
-          <div className="grid gap-1.5"><Label htmlFor="calc-l">Water (litres)</Label><Input id="calc-l" className="h-9 bg-card" inputMode="decimal" value={litres} onChange={(e) => setLitres(e.target.value)} /></div>
+          <p className="self-end pb-2 text-sm text-muted-foreground">{Number(kg) > 0 ? <>Water: {litresText(bathLitres(Number(kg)))} a bath, <b className="text-foreground">{litresText(bathLitres(Number(kg)) * recipe.baths.length)}</b> for {recipe.baths.length} baths</> : 'Water is 6 litres for each kg, in every bath.'}</p>
         </div>
-        <JobCard className="rounded-xl border" baths={weighed(recipe.baths, Number(kg) || 0, Number(litres) || 0)} />
+        <JobCard className="rounded-xl border" baths={weighed(recipe.baths, Number(kg) || 0)} />
         {onEdit && <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => onEdit(true)}><Copy />Copy to new recipe</Button><Button onClick={() => onEdit(false)}><Pencil />Edit</Button></div>}
       </DialogContent>
     </Dialog>
@@ -87,7 +86,7 @@ const emptyBath = (): DraftBath => ({ name: '', temp: '', minutes: '', lines: [e
 
 function RecipeForm({ recipe, copy, onClose }: Draft & { onClose: () => void }) {
   const id = copy ? undefined : recipe?.id
-  const [values, setValues] = useState<Record<string, string>>((): Record<string, string> => recipe ? { ...textValues(recipe), ...(copy && { recipe_code: '', recipe_date: todayIso(), lab_id: '' }) } : { recipe_date: todayIso(), card: 'Colour' })
+  const [values, setValues] = useState<Record<string, string>>((): Record<string, string> => recipe ? { ...textValues(recipe), ...(copy && { recipe_code: '', recipe_date: todayIso(), lab_id: '' }) } : { recipe_date: todayIso(), job_type: 'Reactive' })
   const [baths, setBaths] = useState<DraftBath[]>(() => recipe?.baths.map((b) => ({
     name: b.name ?? '', temp: String(b.temp ?? ''), minutes: String(b.minutes ?? ''), lines: b.lines.map((l) => ({ chemical_id: String(l.chemical_id), amount: String(l.amount), unit: l.unit })),
   })) ?? [emptyBath()])
@@ -95,14 +94,14 @@ function RecipeForm({ recipe, copy, onClose }: Draft & { onClose: () => void }) 
   const { data: chemicals } = useNames('chemicals')
   const { data: labs } = useRecords('labs')
   const save = useSave('/api/recipes', id, id ? 'Recipe saved' : 'Recipe added', onClose)
-  const choices = choicesOf(chemicals).map((c) => ({ ...c, hint: chemicals?.find((x) => String(x.id) === c.value)?.kind }))
+  const choices = choicesOf(chemicals).map((c) => ({ ...c, hint: chemicals?.find((x) => String(x.id) === c.value)?.kind ?? undefined }))
   const lab = labs?.find((l) => String(l.id) === values.lab_id)
   const option = lab?.options.find((o) => o.letter === lab.picked)
   const putBath = (b: number, next: DraftBath) => setBaths(baths.map((old, i) => (i === b ? next : old)))
   const putLine = (b: number, l: number, next: Partial<DraftLine>) => putBath(b, { ...baths[b], lines: baths[b].lines.map((old, i) => (i === l ? { ...old, ...next } : old)) })
   const change = (next: Record<string, string>) => {
     const chosen = next.lab_id !== values.lab_id && labs?.find((l) => String(l.id) === next.lab_id)
-    setValues(chosen ? { ...next, customer_id: String(chosen.customer_id), shade: chosen.shade } : next)
+    setValues(chosen ? { ...next, customer_id: String(chosen.customer_id), shade: chosen.shade, job_type: chosen.dye_type } : next)
   }
   const addDyes = () => {
     const lines = option!.dyes.map((d) => ({ chemical_id: String(d.chemical_id), amount: String(d.percent), unit: '%' }))
@@ -115,7 +114,7 @@ function RecipeForm({ recipe, copy, onClose }: Draft & { onClose: () => void }) 
     { key: 'lab_id', label: 'Approved lab code', type: 'pick', wide: true, placeholder: 'Not needed for white',
       choices: (labs ?? []).filter((l) => l.status === 'Approved' || String(l.id) === values.lab_id).map((l) => ({ value: String(l.id), label: `${l.lab_code} · ${l.shade}`, hint: `${l.customer} · option ${l.picked}` })) },
     { key: 'customer_id', label: 'Customer', type: 'pick', required: true, wide: true, choices: choicesOf(customers, values.customer_id) },
-    { key: 'shade', label: 'Shade', required: true }, { key: 'card', label: 'Job card', type: 'select', required: true, options: ['Colour', 'White'] },
+    { key: 'shade', label: 'Shade', required: true }, { key: 'job_type', label: 'Type', type: 'select', required: true, options: ['Reactive', 'Vat', 'White', 'Washing', 'Bio wash'] },
   ]
   return (
     <FormDialog title={id ? `Recipe ${recipe!.recipe_code}` : 'New recipe'} sub={copy ? `Copied from ${recipe!.recipe_code}` : undefined} action={id ? 'Save' : 'Add recipe'} className="sm:max-w-2xl lg:max-w-5xl" busy={save.isPending}
@@ -124,7 +123,7 @@ function RecipeForm({ recipe, copy, onClose }: Draft & { onClose: () => void }) 
         <div className="grid content-start gap-3">
           <FieldGrid fields={fields} values={values} onChange={change} />
           {option && <Button type="button" variant="outline" onClick={addDyes}><Plus />Add dyes from option {option.letter}</Button>}
-          <p className="text-xs text-muted-foreground">% is of the fabric weight. GPL is grams for each litre of water. For a hot or cold wash, remove the item and keep the name.</p>
+          <p className="text-xs text-muted-foreground">% is of the fabric weight. GPL is grams for each litre in that bath, at 6 litres for each kg. For a hot or cold wash, remove the item and keep the name.</p>
         </div>
         <div className="grid content-start gap-3">
           {baths.map((bath, b) => (

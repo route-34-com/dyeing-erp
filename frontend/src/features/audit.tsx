@@ -19,7 +19,7 @@ const ACTIONS: Record<string, string> = {
   'user.reset_link': 'sent a password reset link to', 'user.reset_requested': 'asked to reset the password for',
   'user.reset_done': 'set a new password for', 'user.change': 'changed', 'user.remove': 'removed',
   'user.admin_created': 'created the admin account', 'lot.create': 'planned batch', 'lot.start': 'started',
-  'lot.done': 'finished', 'lot.fail_qc': 'failed', 'lot.move': 'moved', 'lot.job': 'corrected the job card of', 'stage.target': 'changed the target time of',
+  'lot.done': 'finished', 'lot.fail_qc': 'failed', 'lot.move': 'moved', 'lot.job': 'corrected the job card of', 'lot.shade': 'checked the shade of', 'stage.target': 'changed the target time of',
   'email.test': 'sent a test email to', 'access.denied': 'was refused at',
   'order.create': 'added order', 'order.change': 'changed order', 'inward.create': 'received grey lot', 'inward.change': 'changed grey lot',
   'lab.create': 'added lab recipe', 'lab.change': 'changed lab recipe', 'lab.status': 'updated lab recipe', 'lab.price': 'priced lab recipe',

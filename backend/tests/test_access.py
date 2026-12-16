@@ -21,8 +21,8 @@ def test_invite_without_email_returns_link_and_join_signs_in(login, anon):
     token = token_of(out["link"])
     details = anon.post("/api/auth/invite", json={"token": token}).json()
     assert {k: details[k] for k in ("email", "name", "role", "team")} == {
-        "email": "ravi@example.com", "name": "Ravi", "role": "dyeing", "team": "Dyeing"}
-    assert "Start and finish batches at Dyeing" in details["access"]
+        "email": "ravi@example.com", "name": "Ravi", "role": "dyeing", "team": "Supervisor"}
+    assert "Start and finish batches at Supervisor" in details["access"]
     r = anon.post("/api/auth/accept-invite", json={"token": token, "username": "ravi", "password": "longpass1"})
     assert r.status_code == 200, r.text
     assert anon.get("/api/me").json()["role"] == "dyeing"
@@ -63,7 +63,7 @@ def test_sent_email_uses_card_and_link(login, monkeypatch):
 
     sent = []
     monkeypatch.setattr(access, "send_mail", lambda to, subject, html, text: sent.append((to, subject, html)) or True)
-    out = invite(login("manager"), email="q@example.com", role="qc", name="Qadir")
+    out = invite(login("manager"), email="q@example.com", role="cropping", name="Qadir")
     assert out == {"id": out["id"], "emailed": True}
     to, subject, html = sent[0]
     assert to == "q@example.com" and subject == "You've been invited to join Evergreen Fabric Process"
@@ -82,7 +82,7 @@ def test_last_manager_guard(login):
 def test_change_team_signs_person_out(login):
     m, lab = login("manager"), login("lab")
     lab_id = lab.get("/api/me").json()["id"]
-    assert m.put(f"/api/users/{lab_id}", json={"role": "qc", "name": "Lab person"}).status_code == 200
+    assert m.put(f"/api/users/{lab_id}", json={"role": "cropping", "name": "Lab person"}).status_code == 200
     assert lab.get("/api/me").status_code == 401
     assert m.put(f"/api/users/{lab_id}", json={"status": "disabled"}).status_code == 200
     assert m.delete(f"/api/users/{lab_id}").status_code == 200
@@ -93,13 +93,13 @@ def test_reset_link_and_forgot_password(login, anon, monkeypatch):
     from app.core.config import get_settings
     from app.services import access
 
-    m, qc = login("manager"), login("qc")
+    m, qc = login("manager"), login("cropping")
     qc_id = qc.get("/api/me").json()["id"]
     link = m.post(f"/api/users/{qc_id}/reset-link").json()["link"]
     assert anon.post("/api/auth/reset-password", json={"token": token_of(link), "password": "short"}).status_code == 400
     assert anon.post("/api/auth/reset-password", json={"token": token_of(link), "password": "newpass99"}).status_code == 200
     assert qc.get("/api/me").status_code == 401
-    assert anon.post("/api/login", json={"username": "qc", "password": "newpass99"}).status_code == 200
+    assert anon.post("/api/login", json={"username": "cropping", "password": "newpass99"}).status_code == 200
     assert anon.post("/api/auth/reset-password", json={"token": token_of(link), "password": "newpass99"}).json()[
         "error"] == EXPIRED
 
@@ -107,9 +107,9 @@ def test_reset_link_and_forgot_password(login, anon, monkeypatch):
     monkeypatch.setattr(access, "send_mail", lambda to, subject, html, text: sent.append((to, subject)) or True)
     monkeypatch.setattr(get_settings(), "app_url", "https://dye.example")
     monkeypatch.setattr(access, "email_ready", lambda: True)
-    answer = anon.post("/api/auth/forgot-password", json={"email": "QC@test.local"}).json()["message"]
+    answer = anon.post("/api/auth/forgot-password", json={"email": "Cropping@test.local"}).json()["message"]
     unknown = anon.post("/api/auth/forgot-password", json={"email": "nobody@test.local"}).json()["message"]
-    assert answer == unknown and sent == [("qc@test.local", "Reset your Evergreen Fabric Process password")]
+    assert answer == unknown and sent == [("cropping@test.local", "Reset your Evergreen Fabric Process password")]
 
 
 def test_roles_describe_access_and_invite_shows_it(login, anon, monkeypatch):
@@ -117,12 +117,12 @@ def test_roles_describe_access_and_invite_shows_it(login, anon, monkeypatch):
 
     m = login("manager")
     roles = {r["key"]: r for r in m.get("/api/roles").json()}
-    assert roles["dyeing"]["name"] == "Dyeing" and "Start and finish batches at Dyeing" in roles["dyeing"]["access"]
+    assert roles["dyeing"]["name"] == "Supervisor" and "Start and finish batches at Supervisor" in roles["dyeing"]["access"]
     assert "Invite people and manage accounts" in roles["manager"]["access"]
     assert roles["dyeing"]["permissions"]["lots.create"] is True and roles["lab"]["permissions"]["lots.create"] is False
     sent = []
     monkeypatch.setattr(access, "send_mail", lambda to, subject, html, text: sent.append(html) or True)
     m.post("/api/users/invite", json={"email": "d@example.com", "role": "dyeing"})
-    assert "Start and finish batches at Dyeing" in sent[0]
+    assert "Start and finish batches at Supervisor" in sent[0]
     me = login("dyeing").get("/api/me").json()
     assert me["permissions"]["board.view"] is False and me["permissions"]["lots.work"] is True

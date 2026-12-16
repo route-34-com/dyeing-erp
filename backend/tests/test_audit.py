@@ -8,11 +8,11 @@ from app.db.rows import rows
 
 def test_lot_work_and_filters(login, plan):
     lot = plan()
-    dyer, qc, m = login("dyeing"), login("qc"), login("manager")
+    dyer, qc, m = login("dyeing"), login("cropping"), login("manager")
     dyer.post(f"/api/lots/{lot}/start")
     dyer.post(f"/api/lots/{lot}/done", json={"data": {"operator": "Raju", "loading_kg": "98"}, "note": "two rolls wet"})
     m.post(f"/api/lots/{lot}/move", json={"stage": "dryer", "reason": "Urgent order"})
-    m.put("/api/stages/qc", json={"target_hours": 4})
+    m.put("/api/stages/packing", json={"target_hours": 5})
     out = m.get("/api/audit", params={"group": "lot"}).json()
     assert [e["action"] for e in out["entries"]] == ["lot.move", "lot.done", "lot.start", "lot.create"]
     done = out["entries"][1]
@@ -20,7 +20,7 @@ def test_lot_work_and_filters(login, plan):
     assert done["details"]["entered"] == {"Machine operator": "Raju", "Loading weight (kg)": "98"} and done["details"]["sent_to"] == "Hydro"
     assert out["entries"][0]["details"] == {"from": "Hydro", "to": "Dryer", "reason": "Urgent order"}
     target = m.get("/api/audit", params={"group": "setting"}).json()["entries"][0]
-    assert target["details"]["target_hours"] == {"from": 3, "to": 4.0}
+    assert target["details"]["target_hours"] == {"from": 4, "to": 5.0}
     assert len(m.get("/api/audit", params={"q": "L-1001"}).json()["entries"]) == 4
     by_qc = m.get("/api/audit", params={"person": qc.get("/api/me").json()["id"]}).json()["entries"]
     assert [e["action"] for e in by_qc] == ["auth.login"]
@@ -30,7 +30,7 @@ def test_lot_work_and_filters(login, plan):
 def test_paging(login):
     m = login("manager")
     for _ in range(3):
-        m.put("/api/stages/qc", json={"target_hours": 4})
+        m.put("/api/stages/packing", json={"target_hours": 5})
     first = m.get("/api/audit", params={"limit": 2}).json()
     second = m.get("/api/audit", params={"limit": 2, "before": first["next"]}).json()
     assert len(first["entries"]) == 2 and first["next"] and second["entries"][0]["id"] < first["entries"][-1]["id"] + 1
@@ -62,7 +62,7 @@ def test_denied_attempts_and_opened_links_are_logged(login, anon, plan):
     assert lab.post(f"/api/lots/{lot}/done", json={"data": {"operator": "X"}}).status_code == 403
     assert lab.get("/api/board").status_code == 403
     anon.post("/api/auth/forgot-password", json={"email": "ghost@example.com"})
-    link = m.post("/api/users/invite", json={"email": "o@example.com", "role": "qc"}).json()["link"]
+    link = m.post("/api/users/invite", json={"email": "o@example.com", "role": "cropping"}).json()["link"]
     anon.post("/api/auth/invite", json={"token": urlparse(link).fragment.removeprefix("t=")})
     entries = m.get("/api/audit", params={"limit": 50}).json()["entries"]
     denied = [e for e in entries if e["action"] == "access.denied"]
@@ -88,10 +88,8 @@ def test_admin_account_from_settings(monkeypatch, anon):
 
 def test_dashboard_end_to_end(login, plan):
     lot, m = plan(), login("manager")
-    m.post(f"/api/lots/{lot}/move", json={"stage": "qc"})
-    m.post(f"/api/lots/{lot}/done", json={"data": {"result": "Pass"}})
-    m.post(f"/api/lots/{lot}/done", json={"data": {"packed_kg": "95"}})
-    m.post(f"/api/lots/{lot}/done", json={"data": {"dc_no": "D1"}})
+    m.post(f"/api/lots/{lot}/move", json={"stage": "packing"})
+    m.post(f"/api/lots/{lot}/done", json={"data": {"result": "Pass", "packed_kg": "95", "product": "Bath towel"}})
     d = m.get("/api/dashboard").json()
     assert len(d["throughput"]) == 7 and d["throughput"][-1]["in"] == 1 and d["throughput"][-1]["out"] == 1
     assert d["dispatched_today"] == 1 and d["lead_time_hours"] is not None

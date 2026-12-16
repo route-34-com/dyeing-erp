@@ -17,8 +17,8 @@ export function usePreload(me: Me | null | undefined) {
   const qc = useQueryClient()
   useEffect(() => {
     if (!me) return
-    for (const kind of ['orders', 'inwards', 'labs', 'recipes'] as const)
-      if (can(me, `${kind}.view`)) qc.prefetchQuery({ queryKey: [kind], queryFn: () => api.get(`/api/${kind}`), staleTime: 30_000 })
+    for (const [kind, permission] of [['orders', 'orders.view'], ['inwards', 'inwards.view'], ['labs', 'labs.view'], ['recipes', 'recipes.pick']])
+      if (can(me, permission)) qc.prefetchQuery({ queryKey: [kind], queryFn: () => api.get(`/api/${kind}`), staleTime: 30_000 })
   }, [me, qc])
 }
 
@@ -36,13 +36,13 @@ export function useSave(url: string, id: number | undefined, message: string, on
 }
 
 /** Add a name to a list from inside another form and hand back its id. */
-export function useAddName(kind: ListKind, onAdded: (id: string) => void) {
+export function useAddName(kind: ListKind, onAdded: (id: string, name: string) => void) {
   const qc = useQueryClient()
   const add = useMutation({
     mutationFn: (name: string) => api.post<{ id: number }>(`/api/masters/${kind}`, { name }),
     onSuccess: async ({ id }, name) => {
       await qc.invalidateQueries({ queryKey: ['masters', kind] })
-      onAdded(String(id))
+      onAdded(String(id), name)
       toast.success(`${name} added to ${kind}`)
     },
     onError: (e: Error) => toast.error(e.message),
@@ -64,6 +64,11 @@ export const fullDay = (iso: string | null | undefined) =>
   iso ? new Date(iso.length > 10 ? iso : `${iso}T00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
 export const rollsText = (n: number) => `${n} ${n === 1 ? 'roll' : 'rolls'}`
 export const todayIso = () => new Date().toLocaleDateString('en-CA')
+export const dayAfter = (iso: string, days: number) => {
+  const at = new Date(`${iso}T00:00`)
+  at.setDate(at.getDate() + days)
+  return at.toLocaleDateString('en-CA')
+}
 export const matches = (text: string, ...values: unknown[]) =>
   text.trim().toLowerCase().split(/\s+/).every((word) => values.join(' ').toLowerCase().includes(word))
 
@@ -72,7 +77,11 @@ export const splitGrams = (grams: number) => {
   return { kg: Math.floor(tenths / 10_000), g: (tenths % 10_000) / 10 }
 }
 
-/** Grams for a batch: % of the fabric weight, GPL times the litres of water. */
-export const weighed = (baths: Bath[], kg: number, litres: number): Bath[] => baths.map((bath) => ({
+/** Litres one bath takes for a batch: 6 for each kg of fabric. */
+export const bathLitres = (kg: number) => kg * 6
+export const litresText = (n: number) => `${Math.round(n).toLocaleString('en-IN')} litres`
+
+/** Grams for a batch: % of the fabric weight, GPL times the litres in one bath. */
+export const weighed = (baths: Bath[], kg: number, litres = bathLitres(kg)): Bath[] => baths.map((bath) => ({
   ...bath, lines: bath.lines.map((line) => ({ ...line, grams: (line.unit === '%' ? kg * 10 : litres) * line.amount || null })),
 }))

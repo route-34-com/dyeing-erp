@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { TimeBar } from '@/components/shared/time-bar'
+import { pantoneIn } from '@/lib/pantone'
 import type { OpenLot } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -12,7 +13,7 @@ const COLOURS: Record<string, string> = {
   coral: '#f08070', lilac: '#b9a3d6', olive: '#6b6b35', rust: '#a4492a', orange: '#e07a2c', charcoal: '#3a3d42', beige: '#d9c8a9', cream: '#f3e9d2', turquoise: '#3fb5b0', violet: '#6a4aa0', 'royal blue': '#2347b5', 'dark grey': '#55585c', silver: '#c2c5c8', mustard: '#c99a2e', wine: '#5d1a30', 'sea green': '#3d8f72',
   red: '#b3202a', yellow: '#e8c13a', pink: '#e79ab4', brown: '#6b4428', green: '#2f7d4a', blue: '#2a5bb8', grey: '#8a8a8a',
 }
-export const colourOf = (name: string) => COLOURS[name.trim().toLowerCase()] ?? COLOURS[name.trim().toLowerCase().split(/\s+/).reverse().find((word) => word in COLOURS) ?? ''] ?? '#c9c9cf'
+export const colourOf = (name: string) => pantoneIn(name)?.hex ?? COLOURS[name.trim().toLowerCase()] ?? COLOURS[name.trim().toLowerCase().split(/\s+/).reverse().find((word) => word in COLOURS) ?? ''] ?? '#c9c9cf'
 
 /** The dyed colour as a fabric swatch. */
 export function Swatch({ colour, className }: { colour: string; className?: string }) {
@@ -54,7 +55,7 @@ export function LotCard({ lot, children, compact = false }: { lot: OpenLot; chil
           <span className="font-medium">{lot.colour}</span>
           <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{lot.grey_kg} kg</span>
         </div>
-        {!compact && <div className="-mt-1.5 truncate text-xs text-muted-foreground">{lot.fabric}{lot.rolls ? ` · ${lot.rolls} rolls` : ''}</div>}
+        {!compact && <div className="-mt-1.5 truncate text-xs text-muted-foreground">{[lot.fabric, lot.size, lot.rolls && `${lot.rolls} rolls`, lot.finish !== 'Packing' && lot.finish].filter(Boolean).join(' · ')}</div>}
         {(lot.late || lot.redyes > 0 || compact) && (
           <div className="flex flex-wrap gap-1">
             {compact && <StatePill started={!!lot.started_at} />}

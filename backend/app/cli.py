@@ -89,7 +89,7 @@ def load() -> None:
     print("Left out: " + (", ".join(result["left_out"]) or "nothing"))
 
 
-TABLES = ("steps", "lots", "recipes", "lab_recipes", "grey_inwards", "sales_orders", "machines", "chemicals", "suppliers",
+TABLES = ("shade_checks", "steps", "lots", "recipes", "lab_recipes", "grey_inwards", "sales_orders", "machines", "chemicals", "suppliers",
           "customers", "locations", "operators", "people")
 
 

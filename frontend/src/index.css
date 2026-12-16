@@ -144,6 +144,14 @@
 
 @media print {
   [data-slot=sidebar], [data-print=hide] { display: none !important; }
+  [data-print=wide] { page: wide; zoom: 0.8; }
+  html:has([data-print=wide]), html:has([data-print=wide]) body { page: wide; }
+  main { print-color-adjust: exact; }
+}
+
+@page wide {
+  size: A4 landscape;
+  margin: 10mm;
 }
 
 @layer base {

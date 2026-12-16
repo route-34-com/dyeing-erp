@@ -43,7 +43,7 @@ export function JobCard({ baths, grams, onGrams, className }: {
                   {onGrams ? (
                     <td className={cn(cell, 'num')}><Input aria-label={`Grams of ${line.name}`} inputMode="decimal" className="ml-auto h-9 w-24 text-right sm:h-8 sm:w-28 tabular-nums" value={grams![b][l]} onChange={(e) => put(b, l, e.target.value)} /></td>
                   ) : w ? <><td className={cn(cell, 'num font-semibold')}>{w.kg || '–'}</td><td className={cn(cell, 'num font-semibold')}>{w.g}</td></>
-                    : <td colSpan={2} className={cn(cell, 'num text-xs text-muted-foreground')}>needs {line.unit === '%' ? 'weight' : 'litres'}</td>}
+                    : <td colSpan={2} className={cn(cell, 'num text-xs text-muted-foreground')}>needs weight</td>}
                 </tr>
               )
             })}

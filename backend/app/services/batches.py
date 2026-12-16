@@ -7,8 +7,9 @@ from sqlalchemy import Connection
 from app.core.errors import HttpError
 from app.core.values import number
 from app.db.rows import insert_row, one, rows, scalar, update_row
+from app.flow import next_job_no, open_step
 from app.services.audit import record
-from app.services.records import clean_field, get_record, grey_taken, next_code, quantities
+from app.services.records import as_list, chemical, clean_field, get_record, grey_taken, next_code, quantities
 
 LOT_CODE = {"table": "lots", "code": "lot_no", "prefix": "L-", "first": 1001}
 FIELDS = [
@@ -18,8 +19,6 @@ FIELDS = [
     {"key": "machine_id", "label": "Machine", "type": "ref", "table": "machines", "required": True},
     {"key": "grey_kg", "label": "Batch weight (kg)", "type": "number", "required": True},
     {"key": "rolls", "label": "Rolls taken", "type": "whole", "required": True},
-    {"key": "litres", "label": "Water (litres)", "type": "number"},
-    {"key": "roll_list", "label": "Roll numbers"},
 ]
 DELIVERED_SHARE = 0.95
 
@@ -29,7 +28,7 @@ def plan(conn: Connection, body: dict, person: dict) -> int:
     data = {f["key"]: clean_field(conn, f, body.get(f["key"])) for f in FIELDS}
     order, grey = get_record(conn, "order", data["order_id"]), get_record(conn, "inward", data["inward_id"])
     recipe = get_record(conn, "recipe", data["recipe_id"])
-    machine = one(conn, "SELECT name, litres FROM machines WHERE id = ?", (data["machine_id"],))
+    machine = one(conn, "SELECT name FROM machines WHERE id = ?", (data["machine_id"],))
     if order["status"] in ("Delivered", "Cancelled"):
         raise HttpError(400, f"Order {order['order_no']} is {order['status'].lower()}")
     if grey["customer_id"] != order["customer_id"]:
@@ -37,16 +36,16 @@ def plan(conn: Connection, body: dict, person: dict) -> int:
     kg, rolls = grey_taken(conn, grey["id"])
     if data["grey_kg"] > grey["qty_kg"] - kg + 0.001 or data["rolls"] > grey["rolls"] - rolls:
         raise HttpError(400, f"Grey lot {grey['grey_lot_no']} has only {grey['qty_kg'] - kg:g} kg and {grey['rolls'] - rolls} rolls left")
-    data["litres"] = data["litres"] or machine["litres"]
     customer = scalar(conn, "SELECT name FROM customers WHERE id = ?", (order["customer_id"],))
     lot_no = next_code(conn, LOT_CODE)
-    job = quantities(conn, recipe["id"], data["grey_kg"], data["litres"])["baths"]
+    card = quantities(conn, recipe["id"], data["grey_kg"])
     now = datetime.now(timezone.utc)
     lot_id = insert_row(conn, "lots", {
         **data, "lot_no": lot_no, "party": customer, "fabric": order["product"], "colour": order["shade"],
-        "due_date": order["delivery_date"], "cropping": bool(order["cropping"]), "card": recipe["card"],
-        "job": json.dumps(job, ensure_ascii=False), "stage": "dyeing", "created_at": now})
-    insert_row(conn, "steps", {"lot_id": lot_id, "stage": "dyeing", "entered_at": now})
+        "due_date": order["delivery_date"], "finish": order["finish"],
+        "cropping": order["finish"] != "Packing", "card": recipe["card"], "job_type": recipe["job_type"], "litres": card["litres"],
+        "job": json.dumps(card["baths"], ensure_ascii=False), "stage": "dyeing", "created_at": now})
+    insert_row(conn, "steps", {"lot_id": lot_id, "stage": "dyeing", "entered_at": now, "job_no": next_job_no(conn)})
     if order["status"] == "Open":
         update_row(conn, "sales_orders", order["id"], {"status": "In production"})
     record(conn, person, "lot.create", "lot", lot_id, lot_no, {
@@ -75,6 +74,34 @@ def change_job(conn: Connection, lot_id: int, body: dict, person: dict) -> None:
     if changes:
         update_row(conn, "lots", lot_id, {"job": json.dumps(job, ensure_ascii=False)})
         record(conn, person, "lot.job", "lot", lot_id, lot["lot_no"], changes, person["ip"])
+
+
+def check_shade(conn: Connection, lot_id: int, body: dict, person: dict) -> int:
+    """Record the cutting taken after salt and soda: does the shade match, and what was added."""
+    step = open_step(conn, lot_id)
+    if step["stage"] != "dyeing":
+        raise HttpError(400, "The shade is checked only while the batch is in dyeing")
+    if not isinstance(body.get("matches"), bool):
+        raise HttpError(400, "Say whether the shade matches")
+    kg = scalar(conn, "SELECT grey_kg FROM lots WHERE id = ?", (lot_id,))
+    additions = []
+    for line in as_list(body.get("additions") or [], "Additions"):
+        item = chemical(conn, line.get("chemical_id"))
+        percent = clean_field(conn, {"label": f"% of {item['name']}", "type": "number"}, line.get("percent"))
+        grams = clean_field(conn, {"label": f"Grams of {item['name']}", "type": "number"}, line.get("grams"))
+        if not percent and not grams:
+            raise HttpError(400, f"Type the % or the grams of {item['name']}")
+        additions.append({**item, "percent": percent, "grams": grams or round(percent * kg * 10, 1)})
+    note = str(body.get("note") or "").strip()[:200]
+    if not body["matches"] and not additions and not note:
+        raise HttpError(400, "Enter what is added, or write a note")
+    made = insert_row(conn, "shade_checks", {
+        "lot_id": lot_id, "step_id": step["id"], "person_id": person["id"], "matches": body["matches"],
+        "additions": json.dumps(additions, ensure_ascii=False), "note": note, "at": datetime.now(timezone.utc)})
+    added = {a["name"]: f"{a['percent']:g} % · {a['grams']:g} g" if a["percent"] else f"{a['grams']:g} g" for a in additions}
+    record(conn, person, "lot.shade", "lot", lot_id, step["lot_no"],
+           {"Shade matches": "Yes" if body["matches"] else "No", **added, **({"Note": note} if note else {})}, person["ip"])
+    return made
 
 
 def close_order(conn: Connection, lot_id: int) -> None:

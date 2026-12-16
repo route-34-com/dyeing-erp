@@ -1,20 +1,22 @@
 """Role-based access: one table decides what each team may do; screens, invites and emails read it."""
 from app.flow import ROLES
 
-TEAMS = ["office", "lab", "dyeing", "finishing", "cropping", "qc", "dispatch"]
-FLOOR = ["dyeing", "finishing", "cropping", "qc", "dispatch"]
+TEAMS = ["office", "lab", "dyeing", "cropping", "dispatch"]
+FLOOR = ["dyeing", "cropping", "dispatch"]
 ACCESS = {
-    "office": ["Enter sales orders and grey inward", "See lab recipes, record the customer's choice and the price per kg",
-               "Keep the customer, supplier, chemical and machine lists", "Open any batch's history"],
-    "lab": ["Enter lab recipes and their options", "See sales orders and the recipe master", "Open any batch's history"],
-    "dyeing": ["Plan batches from orders and grey stock", "Follow the recipe's kg and grams and correct the job card"],
-    "qc": ["Pass batches, or fail them back to Dyeing for a re-dye"],
+    "office": ["Enter sales orders with their price, and grey inward", "Keep the customer, supplier, product, employee and machine lists",
+               "Open any batch's history"],
+    "lab": ["Enter lab recipes and their options, and record the customer's choice"],
+    "dyeing": ["See grey stock", "Plan batches and put them on a machine", "Correct the job card and record shade checks and additions"],
+    "cropping": ["Check each batch, or fail it back to dyeing"],
+    "dispatch": ["Check each batch, or fail it back to dyeing", "Print the delivery challan"],
 }
 
 PERMISSIONS = {
     "dashboard.view": ["manager"],
     "board.view": ["manager"],
     "report.view": ["manager"],
+    "production.view": ["manager"],
     "lists.view_own": [*FLOOR, "manager"],
     "lists.view_all": ["manager"],
     "lots.view": [*TEAMS, "manager"],
@@ -28,15 +30,17 @@ PERMISSIONS = {
     "settings.manage": ["manager"],
     "masters.view": ["office", "lab", "dyeing", "manager"],
     "masters.edit": ["office", "manager"],
-    "orders.view": ["office", "lab", "dyeing", "manager"],
+    "orders.view": ["office", "dyeing", "manager"],
     "orders.edit": ["office", "manager"],
     "inwards.view": ["office", "dyeing", "manager"],
     "inwards.edit": ["office", "manager"],
-    "labs.view": ["office", "lab", "manager"],
+    "labs.view": ["lab", "manager"],
     "labs.edit": ["lab", "manager"],
-    "labs.status": ["office", "lab", "manager"],
+    "labs.status": ["lab", "manager"],
+    "labs.price": ["manager"],
     "prices.view": ["office", "manager"],
-    "recipes.view": ["lab", "dyeing", "manager"],
+    "recipes.view": ["manager"],
+    "recipes.pick": ["dyeing", "manager"],
     "recipes.edit": ["manager"],
 }
 
@@ -52,7 +56,7 @@ def permissions_for(role: str) -> dict[str, bool]:
 def access_lines(role: str) -> list[str]:
     """Describe in plain words what a team can do."""
     if role == "manager":
-        return ["See the dashboard, floor board and late report", "Open every team's list and every batch",
+        return ["See the dashboard, floor board, production report and late report", "Open every team's list and every batch",
                 "Enter orders, grey inward, lab recipes, prices and the recipe master", "Plan batches",
                 "Start and finish batches at any stage", "Move batches between stages", "Change target times",
                 "Invite people and manage accounts", "See the audit trail", "Change settings"]
