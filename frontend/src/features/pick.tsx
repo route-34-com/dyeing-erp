@@ -42,10 +42,10 @@ export function PickPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Who are you?</h1>
           <p className="mt-1 text-sm text-muted-foreground">Tap your team to go in.</p>
         </div>
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          {meta.demo_accounts.map((a, i) => (
+        <div className="mt-6 grid gap-2.5">
+          {meta.demo_accounts.map((a) => (
             <Button key={a.username} type="button" variant={a.username === 'manager' ? 'default' : 'outline'}
-              className={(a.username === 'manager' || (i === meta.demo_accounts.length - 2 && i % 2 === 0) ? 'col-span-2 ' : '') + 'h-14 text-base font-semibold'}
+              className="h-12 text-base font-semibold"
               disabled={login.isPending} onClick={() => login.mutate({ username: a.username, password: meta.demo_password ?? '' })}>
               {login.isPending && login.variables?.username === a.username && <Spinner />}{a.team}
             </Button>
