@@ -7,7 +7,7 @@ from app import flow
 from app.api.deps import Conn, CurrentPerson
 from app.auth.lockout import lockout
 from app.auth.passwords import DUMMY_HASH, verify_password
-from app.auth.sessions import client_ip, create_session, end_session
+from app.auth.sessions import client_ip, create_session, end_session, session_person
 from app.core.config import get_settings
 from app.core.errors import HttpError
 from app.db.rows import execute, one
@@ -69,10 +69,12 @@ def open_login(request: Request, response: Response, conn, name: str, ip: str):
 
 
 @router.post("/logout")
-def logout(request: Request, response: Response, person: CurrentPerson, conn: Conn):
-    """Sign out of this browser."""
+def logout(request: Request, response: Response, conn: Conn):
+    """Sign out of this browser, even when its sign-in is no longer valid."""
+    person = session_person(conn, request)
     end_session(conn, request, response)
-    record(conn, person, "auth.logout", "person", person["id"], person["name"], {}, person["ip"])
+    if person:
+        record(conn, person, "auth.logout", "person", person["id"], person["name"], {}, client_ip(request))
     return {"ok": True}
 
 

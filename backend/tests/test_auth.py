@@ -29,6 +29,38 @@ def test_me_needs_sign_in_and_logout_ends_it(anon, login):
     assert c.get("/api/me").status_code == 401
 
 
+def test_logout_clears_a_cookie_that_no_longer_signs_in(anon):
+    anon.cookies.set("dye_session", "not-a-valid-token")
+    r = anon.post("/api/logout")
+    assert r.status_code == 200 and 'dye_session=""' in r.headers["set-cookie"]
+
+
+def test_a_write_is_saved_before_the_answer_is_sent(app, login):
+    from sqlalchemy.engine import Transaction
+
+    events, commit = [], Transaction.commit
+
+    def track(self):
+        events.append("commit")
+        return commit(self)
+
+    async def watched(scope, receive, send):
+        async def tell(message):
+            if message["type"] == "http.response.body":
+                events.append("answer")
+            await send(message)
+        await app(scope, receive, tell)
+
+    from fastapi.testclient import TestClient
+
+    Transaction.commit = track
+    try:
+        TestClient(watched).post("/api/login", json={"username": "manager", "password": "x"})
+    finally:
+        Transaction.commit = commit
+    assert events.index("commit") < events.index("answer")
+
+
 def test_session_is_signed_jwt_and_revocable(login):
     import jwt
 

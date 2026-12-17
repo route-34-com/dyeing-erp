@@ -36,9 +36,9 @@ export function FieldInput({ field, value, onChange }: { field: FormField; value
     <div className="grid min-w-0 gap-1.5">
       <Label htmlFor={id}><span>{field.label}{field.required && <span className="text-destructive"> *</span>}</span></Label>
       {field.type === 'pick' ? (
-        <Picker id={id} value={value} onChange={onChange} choices={field.choices ?? []} onAdd={field.onAdd} placeholder={field.placeholder} />
+        <Picker id={id} value={value} onChange={onChange} choices={field.choices ?? []} onAdd={field.onAdd} placeholder={field.placeholder} disabled={field.disabled} />
       ) : field.type === 'select' ? (
-        <Dropdown id={id} value={value} onChange={onChange} options={(field.options ?? []).map((o) => [o, o])} blank={field.blank} />
+        <Dropdown id={id} value={value} onChange={onChange} options={(field.options ?? []).map((o) => [o, o])} blank={field.blank} disabled={field.disabled} />
       ) : field.type === 'textarea' ? (
         <Textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} rows={2} />
       ) : (

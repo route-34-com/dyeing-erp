@@ -151,6 +151,15 @@ def test_lab_options_status_and_price(login, customer, chemicals):
     assert tech.get("/api/labs").json()[0]["lab_code"] == "2"
 
 
+def test_lab_takes_customer_and_shade_from_its_order(office, login, customer, chemicals):
+    tech = login("lab")
+    other = add(office, "customers", "Red Towels")
+    made = office.post("/api/orders", json={**order(customer), "shade": "", "shade_kind": "Pantone", "pantone_no": "19-4052 TCX"}).json()["id"]
+    tech.post("/api/labs", json=lab(other, chemicals, order_id=made, shade="Wrong", pantone_no="1", buyer_ref="x"))
+    row = tech.get("/api/labs").json()[0]
+    assert (row["customer_id"], row["shade"], row["pantone_no"], row["buyer_ref"]) == (customer, "Pantone 19-4052 TCX", "19-4052 TCX", None)
+
+
 def test_recipe_works_out_kg_and_grams(login, customer, chemicals):
     m = login("manager")
     made = m.post("/api/recipes", json=recipe(customer, chemicals)).json()["id"]

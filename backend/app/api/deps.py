@@ -8,7 +8,7 @@ from app.core.database import get_conn
 from app.core.errors import HttpError
 from app.services.permissions import can
 
-Conn = Annotated[Connection, Depends(get_conn)]
+Conn = Annotated[Connection, Depends(get_conn, scope="function")]
 
 
 def current_person(request: Request, conn: Conn) -> dict:

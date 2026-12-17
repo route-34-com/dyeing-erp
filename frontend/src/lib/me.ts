@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
 
 import { api, ApiError } from '@/lib/api'
 import type { Me } from '@/lib/types'
@@ -28,7 +29,12 @@ export function useSignOut() {
   const qc = useQueryClient()
   const navigate = useNavigate()
   return async () => {
-    await api.post('/api/logout').catch(() => undefined)
+    try {
+      await api.post('/api/logout')
+    } catch {
+      toast.error('Could not sign out. Check the connection and try again.')
+      return
+    }
     qc.clear()
     navigate('/', { replace: true })
   }

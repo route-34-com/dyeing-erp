@@ -194,6 +194,14 @@ def settle_order(data: dict) -> None:
         data["extra_per_kg"] = None
 
 
+def settle_lab(conn: Connection, data: dict) -> None:
+    """Take a lab recipe's customer, shade, Pantone code and reference from its sales order, when it has one."""
+    if not data["order_id"]:
+        return
+    order = get_record(conn, "order", data["order_id"])
+    data.update(customer_id=order["customer_id"], shade=order["shade"], pantone_no=order["pantone_no"], buyer_ref=order["customer_ref"])
+
+
 def settle_inward(data: dict, items: list[dict]) -> None:
     """Sum up the products of an inward for lists and lot cards."""
     weighed = sum(item["kg"] or 0 for item in items)
@@ -251,6 +259,8 @@ def save_record(conn: Connection, kind: str, body: dict, person: dict, record_id
         data["delivery_date"] = (date.fromisoformat(data[day]) + timedelta(days=spec["due_days"])).isoformat()
     if kind == "order":
         settle_order(data)
+    if kind == "lab":
+        settle_lab(conn, data)
     if kind == "recipe":
         data["card"] = "Colour" if data["job_type"] in DYE_TYPES else "White"
     if kind in EXTRA:

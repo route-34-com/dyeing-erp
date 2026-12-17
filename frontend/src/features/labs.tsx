@@ -142,16 +142,17 @@ function LabForm({ lab, onClose }: { lab?: LabRecipe; onClose: () => void }) {
   const put = (i: number, next: DraftOption) => setOptions(options.map((o, j) => (j === i ? next : o)))
   const change = (next: Record<string, string>) => {
     const order = next.order_id !== values.order_id && orders?.find((o) => String(o.id) === next.order_id)
-    setValues(order ? { ...next, customer_id: String(order.customer_id), shade: next.shade || order.shade, pantone_no: next.pantone_no || order.pantone_no || '', buyer_ref: next.buyer_ref || order.customer_ref || '' } : next)
+    setValues(order ? { ...next, customer_id: String(order.customer_id), shade: order.shade, pantone_no: order.pantone_no || '', buyer_ref: order.customer_ref || '' } : next)
   }
+  const fromOrder = !!values.order_id
   const fields: FormField[] = [
     { key: 'lab_code', label: 'Lab code', placeholder: 'Automatic', disabled: true }, { key: 'lab_date', label: 'Date', type: 'date' },
-    { key: 'order_id', label: 'Sales order', type: 'pick', wide: true, placeholder: 'Optional. Fills customer and shade',
+    { key: 'order_id', label: 'Sales order', type: 'pick', wide: true, placeholder: 'Optional. Fills and locks customer and shade',
       choices: (orders ?? []).map((o) => ({ value: String(o.id), label: `${o.order_no} · ${o.customer} · ${o.shade}` })) },
-    { key: 'customer_id', label: 'Customer', type: 'pick', required: true, wide: true, choices: choicesOf(customers, values.customer_id) },
-    { key: 'shade', label: 'Shade', required: true }, { key: 'pantone_no', label: 'Pantone no.' },
+    { key: 'customer_id', label: 'Customer', type: 'pick', required: true, wide: true, choices: choicesOf(customers, values.customer_id), disabled: fromOrder },
+    { key: 'shade', label: 'Shade', required: true, disabled: fromOrder }, { key: 'pantone_no', label: 'Pantone no.', disabled: fromOrder },
     { key: 'fabric_type', label: 'Fabric type', type: 'select', required: true, options: FABRICS }, { key: 'dye_type', label: 'Dyes', type: 'select', required: true, options: ['Reactive', 'Vat'] },
-    { key: 'buyer_ref', label: 'Buyer reference' }, { key: 'delivery_date', label: 'Needed by', type: 'date' },
+    { key: 'buyer_ref', label: 'Buyer reference', disabled: fromOrder }, { key: 'delivery_date', label: 'Needed by', type: 'date' },
   ]
   return (
     <FormDialog title={lab ? `Lab recipe ${lab.lab_code}` : 'New lab recipe'} action={lab ? 'Save' : 'Add lab recipe'} className="sm:max-w-2xl lg:max-w-5xl" busy={save.isPending} onClose={onClose} onSubmit={() => save.mutate({ ...values, options })}>
